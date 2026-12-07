@@ -1,0 +1,1432 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ポケモンなんでもランキング | PokéAPI リアルタイム図鑑データ分析</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: M PLUS Rounded 1c & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"M PLUS Rounded 1c"', '"Noto Sans JP"', 'sans-serif'],
+          },
+          animation: {
+            'spin-slow': 'spin 2.2s linear infinite',
+            'bounce-gentle': 'bounceGentle 2s infinite',
+            'fade-in': 'fadeIn 0.35s ease-out forwards',
+          },
+          keyframes: {
+            bounceGentle: {
+              '0%, 100%': { transform: 'translateY(-4%)' },
+              '50%': { transform: 'translateY(0)' },
+            },
+            fadeIn: {
+              '0%': { opacity: '0', transform: 'translateY(8px)' },
+              '100%': { opacity: '1', transform: 'translateY(0)' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #f1f5f9;
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    /* カスタムスクロールバー */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #e2e8f0;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+    /* メダル光沢グラデーション */
+    .medal-gold {
+      background: linear-gradient(135deg, #fef08a 0%, #eab308 50%, #ca8a04 100%);
+      box-shadow: 0 4px 15px rgba(234, 179, 8, 0.45);
+    }
+    .medal-silver {
+      background: linear-gradient(135deg, #f8fafc 0%, #cbd5e1 50%, #94a3b8 100%);
+      box-shadow: 0 4px 15px rgba(148, 163, 184, 0.45);
+    }
+    .medal-bronze {
+      background: linear-gradient(135deg, #fed7aa 0%, #ea580c 50%, #9a3412 100%);
+      box-shadow: 0 4px 15px rgba(234, 88, 12, 0.4);
+    }
+    /* ポケモン図鑑風ヘッダーの斜めカット装飾 */
+    .pokedex-bevel {
+      clip-path: polygon(0 0, 100% 0, 100% 78%, 55% 78%, 48% 100%, 0 100%);
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- =========================================================
+       ヘッダー（ポケモン図鑑風デザイン）
+  ========================================================= -->
+  <header class="bg-gradient-to-r from-red-600 via-red-500 to-rose-600 text-white shadow-lg sticky top-0 z-30 border-b-4 border-red-800">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- 左：図鑑レンズとタイトル -->
+      <div class="flex items-center gap-3">
+        <!-- 図鑑の青い大レンズ＋3色ランプ -->
+        <div class="flex items-start gap-2">
+          <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-gradient-to-br from-sky-300 via-cyan-400 to-blue-600 border-4 border-white shadow-inner flex items-center justify-center relative">
+            <div class="w-3 h-3 rounded-full bg-white/80 absolute top-1.5 left-1.5"></div>
+          </div>
+          <div class="flex gap-1.5 pt-1">
+            <span class="w-3 h-3 rounded-full bg-red-300 border border-red-900/40 shadow-sm"></span>
+            <span class="w-3 h-3 rounded-full bg-yellow-300 border border-yellow-900/40 shadow-sm"></span>
+            <span class="w-3 h-3 rounded-full bg-emerald-400 border border-emerald-900/40 shadow-sm"></span>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-2xl font-black tracking-tight drop-shadow">
+              ポケモンなんでもランキング
+            </h1>
+            <span id="headerTargetBadge" class="bg-yellow-400 text-red-900 text-xs font-black px-2.5 py-0.5 rounded-full shadow-sm">
+              全 1,025 匹対象
+            </span>
+          </div>
+          <p class="text-xs text-red-100 font-medium">
+            PokéAPI リアルタイムデータで「たかさ・おもさ・つよさ・つかまえやすさ」を徹底比較！
+          </p>
+        </div>
+      </div>
+
+      <!-- 右：データ状態＆キャッシュ更新ボタン -->
+      <div class="flex items-center gap-2 ml-auto sm:ml-0">
+        <div id="dataStatusBadge" class="bg-red-800/60 border border-red-400/40 px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5">
+          <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-yellow-300 animate-pulse"></span>
+          <span id="statusText">データ準備中...</span>
+        </div>
+        <button id="refreshDataBtn" title="最新データをPokéAPIから再取得する"
+          class="bg-white/20 hover:bg-white/30 active:scale-95 transition text-white p-2 rounded-full border border-white/30 shadow-sm flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================
+       メインコンテンツ領域
+  ========================================================= -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 space-y-5">
+
+    <!-- 1. ランキング項目（12カテゴリ）選択ボタン群 -->
+    <section class="bg-white rounded-3xl shadow-md border-2 border-slate-200/80 p-4 sm:p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm sm:text-base font-extrabold text-slate-700 flex items-center gap-2">
+          <span class="bg-red-500 text-white w-6 h-6 rounded-lg inline-flex items-center justify-center text-xs font-black">1</span>
+          くらべたいランキング項目をえらぼう！
+        </h2>
+        <span class="text-xs text-slate-400 font-bold hidden sm:inline">ワンクリックで即座に集計</span>
+      </div>
+      <div id="categoryGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 sm:gap-2.5">
+        <!-- JSで12カテゴリのボタンを動的生成 -->
+      </div>
+    </section>
+
+    <!-- 2. フィルター・並べ替え・表示件数コントロールパネル -->
+    <section class="bg-white rounded-3xl shadow-md border-2 border-slate-200/80 p-4 sm:p-5">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4 items-end">
+        <!-- 世代（地方）フィルター -->
+        <div class="md:col-span-4">
+          <label for="genFilter" class="block text-xs font-extrabold text-slate-500 mb-1.5">
+            地方・世代（図鑑ナンバー範囲）
+          </label>
+          <select id="genFilter" class="w-full bg-slate-50 border-2 border-slate-200 focus:border-red-500 focus:bg-white rounded-2xl px-3.5 py-2.5 text-sm font-bold text-slate-700 outline-none transition cursor-pointer">
+            <option value="all" selected>すべての地方（No.1〜1025 全ポケモン）</option>
+            <option value="1">第1世代：カントー地方（No.1〜151）</option>
+            <option value="2">第2世代：ジョウト地方（No.152〜251）</option>
+            <option value="3">第3世代：ホウエン地方（No.252〜386）</option>
+            <option value="4">第4世代：シンオウ地方（No.387〜493）</option>
+            <option value="5">第5世代：イッシュ地方（No.494〜649）</option>
+            <option value="6">第6世代：カロス地方（No.650〜721）</option>
+            <option value="7">第7世代：アローラ地方（No.722〜809）</option>
+            <option value="8">第8世代：ガラル・ヒスイ（No.810〜905）</option>
+            <option value="9">第9世代：パルデア地方（No.906〜1025）</option>
+          </select>
+        </div>
+
+        <!-- タイプ・特別枠フィルター -->
+        <div class="md:col-span-3">
+          <label for="typeFilter" class="block text-xs font-extrabold text-slate-500 mb-1.5">
+            タイプ・特別枠でしぼりこみ
+          </label>
+          <select id="typeFilter" class="w-full bg-slate-50 border-2 border-slate-200 focus:border-red-500 focus:bg-white rounded-2xl px-3.5 py-2.5 text-sm font-bold text-slate-700 outline-none transition cursor-pointer">
+            <option value="all" selected>すべてのポケモン</option>
+            <option value="legendary_mythical">✨ でんせつ・まぼろしのみ</option>
+            <option value="non_legendary">🌱 一般ポケモンのみ（伝説・幻除く）</option>
+            <optgroup label="タイプ別">
+              <option value="normal">ノーマル</option>
+              <option value="fire">ほのお</option>
+              <option value="water">みず</option>
+              <option value="electric">でんき</option>
+              <option value="grass">くさ</option>
+              <option value="ice">こおり</option>
+              <option value="fighting">かくとう</option>
+              <option value="poison">どく</option>
+              <option value="ground">じめん</option>
+              <option value="flying">ひこう</option>
+              <option value="psychic">エスパー</option>
+              <option value="bug">むし</option>
+              <option value="rock">いわ</option>
+              <option value="ghost">ゴースト</option>
+              <option value="dragon">ドラゴン</option>
+              <option value="dark">あく</option>
+              <option value="steel">はがね</option>
+              <option value="fairy">フェアリー</option>
+            </optgroup>
+          </select>
+        </div>
+
+        <!-- 並べ替え順（TOP / ミニマム） -->
+        <div class="md:col-span-3">
+          <label class="block text-xs font-extrabold text-slate-500 mb-1.5">
+            ならび順
+          </label>
+          <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-2xl border-2 border-slate-200">
+            <button id="sortDescBtn" type="button"
+              class="py-1.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold transition bg-red-500 text-white shadow-sm">
+              大きい・高い順
+            </button>
+            <button id="sortAscBtn" type="button"
+              class="py-1.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold transition text-slate-600 hover:text-slate-900">
+              小さい・低い順
+            </button>
+          </div>
+        </div>
+
+        <!-- 表示件数 -->
+        <div class="md:col-span-2">
+          <label class="block text-xs font-extrabold text-slate-500 mb-1.5">
+            表示件数
+          </label>
+          <div class="grid grid-cols-3 bg-slate-100 p-1 rounded-2xl border-2 border-slate-200" id="limitGroup">
+            <button type="button" data-limit="10" class="limit-btn py-1.5 rounded-xl text-xs font-extrabold bg-slate-800 text-white shadow-sm">10</button>
+            <button type="button" data-limit="20" class="limit-btn py-1.5 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900">20</button>
+            <button type="button" data-limit="50" class="limit-btn py-1.5 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900">50</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 検索バー（名前・図鑑Noでハイライト検索） -->
+      <div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+        <div class="relative flex-1 min-w-[220px] max-w-md">
+          <input id="searchInput" type="text" placeholder="ポケモン名（例：ピカチュウ、ホエルオー）で順位を検索..."
+            class="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 focus:border-blue-500 focus:bg-white rounded-xl text-xs sm:text-sm font-bold outline-none transition" />
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
+          </svg>
+          <button id="clearSearchBtn" type="button" class="hidden absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 text-xs font-black">✕</button>
+        </div>
+        <div id="searchResultBanner" class="text-xs font-bold text-blue-600 hidden"></div>
+      </div>
+    </section>
+
+    <!-- 3. 豆知識・ワンポイント解説バナー -->
+    <section id="triviaBox" class="bg-gradient-to-r from-amber-50 via-yellow-50 to-orange-50 border-2 border-amber-300 rounded-3xl p-4 sm:p-5 shadow-sm flex items-start gap-3.5">
+      <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-amber-400 text-amber-950 flex items-center justify-center shrink-0 shadow-sm text-xl sm:text-2xl font-black">
+        💡
+      </div>
+      <div class="flex-1">
+        <div class="flex flex-wrap items-center gap-2 mb-1">
+          <span class="bg-amber-500 text-white text-[11px] font-black px-2.5 py-0.5 rounded-full">図鑑豆知識</span>
+          <h3 id="triviaTitle" class="text-sm sm:text-base font-black text-amber-950">データを読み込み中...</h3>
+        </div>
+        <p id="triviaBody" class="text-xs sm:text-sm text-amber-900/90 leading-relaxed font-medium">
+          PokéAPIから全国のポケモンデータを取得しています。少々お待ちください。
+        </p>
+      </div>
+    </section>
+
+    <!-- 4. ローディング表示（モンスターボールスピナー） -->
+    <section id="loadingSection" class="bg-white rounded-3xl shadow-md border-2 border-slate-200 p-10 text-center space-y-4">
+      <!-- CSSモンスターボールスピナー -->
+      <div class="w-16 h-16 mx-auto rounded-full border-4 border-slate-800 relative overflow-hidden animate-spin-slow shadow-lg">
+        <div class="w-full h-1/2 bg-red-500 border-b-4 border-slate-800"></div>
+        <div class="w-full h-1/2 bg-white"></div>
+        <div class="w-5 h-5 rounded-full bg-white border-4 border-slate-800 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"></div>
+      </div>
+      <div>
+        <h3 id="loadingTitle" class="text-lg font-black text-slate-800">PokéAPIから全国図鑑データを取得中...</h3>
+        <p id="loadingSub" class="text-xs sm:text-sm text-slate-500 font-bold mt-1">
+          GraphQL高速通信で全1025匹の日本語名・種族値・身長・重さを一括ロードしています
+        </p>
+      </div>
+      <div class="max-w-md mx-auto bg-slate-100 rounded-full h-3 overflow-hidden border border-slate-200">
+        <div id="loadingBar" class="bg-gradient-to-r from-red-500 to-amber-400 h-full w-1/3 transition-all duration-300 rounded-full"></div>
+      </div>
+    </section>
+
+    <!-- 5. ランキング結果表示エリア -->
+    <section id="rankingResults" class="hidden space-y-6">
+      <!-- ランキング見出し＋平均値サマリー -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+        <div>
+          <h2 id="rankingHeading" class="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-2">
+            <!-- JSでタイトル挿入 -->
+          </h2>
+          <p id="rankingSubHeading" class="text-xs sm:text-sm text-slate-500 font-bold mt-0.5"></p>
+        </div>
+        <div class="bg-white border-2 border-slate-200 rounded-2xl px-4 py-2 shadow-sm flex items-center gap-4 text-xs sm:text-sm">
+          <div>
+            <span class="text-slate-400 font-bold block text-[11px]">対象ポケモン数</span>
+            <span id="statCount" class="font-black text-slate-800 text-base">0匹</span>
+          </div>
+          <div class="h-7 w-px bg-slate-200"></div>
+          <div>
+            <span class="text-slate-400 font-bold block text-[11px]">対象内の平均値</span>
+            <span id="statAvg" class="font-black text-blue-600 text-base">-</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- TOP 3 表彰台（豪華メダルカード） -->
+      <div id="podiumGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+        <!-- JSで1位〜3位カード生成 -->
+      </div>
+
+      <!-- 4位以降のランキングリスト -->
+      <div id="listContainer" class="bg-white rounded-3xl shadow-md border-2 border-slate-200/80 overflow-hidden">
+        <div class="bg-slate-50 px-4 sm:px-6 py-3 border-b border-slate-200 flex items-center justify-between text-xs font-extrabold text-slate-500">
+          <span>順位・ポケモン（クリックで図鑑詳細を表示）</span>
+          <span id="listValueHeader">記録・比較ゲージ</span>
+        </div>
+        <div id="rankingList" class="divide-y divide-slate-100">
+          <!-- JSで4位以降の行を生成 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- エラー・空状態表示 -->
+    <section id="emptyState" class="hidden bg-white rounded-3xl shadow-md border-2 border-slate-200 p-10 text-center space-y-3">
+      <div class="text-4xl">🔍</div>
+      <h3 class="text-lg font-black text-slate-700">条件に一致するポケモンが見つかりませんでした</h3>
+      <p class="text-sm text-slate-500 font-medium">地方やタイプの絞り込み条件を変更してみてください。</p>
+      <button id="resetFiltersBtn" type="button" class="mt-2 bg-red-500 hover:bg-red-600 text-white font-extrabold text-sm px-5 py-2.5 rounded-2xl shadow transition">
+        フィルターをリセットする
+      </button>
+    </section>
+
+  </main>
+
+  <!-- =========================================================
+       フッター
+  ========================================================= -->
+  <footer class="bg-slate-800 text-slate-300 py-5 px-4 mt-10 text-center text-xs">
+    <p class="font-bold">
+      データ提供：<a href="https://pokeapi.co/" target="_blank" rel="noopener noreferrer" class="text-amber-400 hover:underline">PokéAPI</a>（全国図鑑 No.1〜1025 リアルタイム取得）
+    </p>
+    <p class="text-slate-400 mt-1">
+      ※ポケモンおよび関連名称・画像は任天堂・クリーチャーズ・ゲームフリークの登録商標です。ファンメイドのデータ分析ツールとして作成されています。
+    </p>
+  </footer>
+
+  <!-- =========================================================
+       ポケモン詳細ポップアップモーダル
+  ========================================================= -->
+  <div id="detailModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-5 bg-slate-900/70 backdrop-blur-sm">
+    <div id="modalCard" class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl border-4 border-slate-800 overflow-hidden max-h-[92vh] flex flex-col animate-fade-in">
+      <!-- モーダル上部（タイプ色のヘッダー） -->
+      <div id="modalHeader" class="bg-gradient-to-r from-red-500 to-rose-600 text-white p-4 sm:p-6 relative">
+        <button id="closeModalBtn" type="button" aria-label="閉じる"
+          class="absolute top-4 right-4 w-9 h-9 rounded-full bg-black/25 hover:bg-black/40 text-white font-black flex items-center justify-center transition">
+          ✕
+        </button>
+        <div class="flex flex-col sm:flex-row items-center gap-4">
+          <div class="w-28 h-28 sm:w-32 sm:h-32 bg-white/20 backdrop-blur-md rounded-3xl p-2 flex items-center justify-center border-2 border-white/40 shadow-inner shrink-0">
+            <img id="modalImg" src="" alt="" class="w-full h-full object-contain drop-shadow-md" />
+          </div>
+          <div class="text-center sm:text-left">
+            <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+              <span id="modalNo" class="bg-black/30 px-2.5 py-0.5 rounded-full text-xs font-black tracking-wider">No.0001</span>
+              <span id="modalGen" class="bg-white/25 px-2.5 py-0.5 rounded-full text-xs font-extrabold">第1世代</span>
+              <span id="modalSpecialBadge" class="hidden bg-amber-300 text-amber-950 px-2.5 py-0.5 rounded-full text-xs font-black">✨ 伝説・幻</span>
+            </div>
+            <h2 id="modalName" class="text-2xl sm:text-3xl font-black mt-1 drop-shadow">ポケモン名</h2>
+            <p id="modalGenus" class="text-xs sm:text-sm text-white/90 font-bold mt-0.5">たねポケモン</p>
+            <div id="modalTypes" class="flex flex-wrap justify-center sm:justify-start gap-1.5 mt-2.5"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- モーダルボディ（スクロール可能） -->
+      <div class="p-4 sm:p-6 overflow-y-auto space-y-5">
+        <!-- 図鑑説明文（日本語フレーバーテキスト） -->
+        <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-3.5">
+          <div class="text-[11px] font-black text-slate-400 mb-1 flex items-center gap-1">
+            <span>📖</span> ポケモンずかん せつめい
+          </div>
+          <p id="modalFlavorText" class="text-xs sm:text-sm text-slate-700 font-bold leading-relaxed">
+            読み込み中...
+          </p>
+        </div>
+
+        <!-- 基本ボディデータ（身長・重さ・密度・捕捉率・基礎経験値） -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center">
+          <div class="bg-blue-50 border border-blue-200 rounded-2xl p-2.5">
+            <span class="text-[11px] font-bold text-blue-600 block">たかさ（身長）</span>
+            <span id="modalHeight" class="text-base sm:text-lg font-black text-slate-800">-</span>
+          </div>
+          <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-2.5">
+            <span class="text-[11px] font-bold text-emerald-600 block">おもさ（重さ）</span>
+            <span id="modalWeight" class="text-base sm:text-lg font-black text-slate-800">-</span>
+          </div>
+          <div class="bg-purple-50 border border-purple-200 rounded-2xl p-2.5">
+            <span class="text-[11px] font-bold text-purple-600 block">密度(重さ÷身長)</span>
+            <span id="modalDensity" class="text-base sm:text-lg font-black text-slate-800">-</span>
+          </div>
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-2.5">
+            <span class="text-[11px] font-bold text-amber-600 block">捕捉率</span>
+            <span id="modalCapture" class="text-base sm:text-lg font-black text-slate-800">-</span>
+          </div>
+          <div class="col-span-2 sm:col-span-1 bg-rose-50 border border-rose-200 rounded-2xl p-2.5">
+            <span class="text-[11px] font-bold text-rose-600 block">基礎経験値</span>
+            <span id="modalExp" class="text-base sm:text-lg font-black text-slate-800">-</span>
+          </div>
+        </div>
+
+        <!-- 6つの種族値バー -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="text-xs sm:text-sm font-black text-slate-700">のうりょく（種族値ステータス）</h4>
+            <span id="modalTotalStats" class="text-xs sm:text-sm font-black text-red-600 bg-red-50 px-3 py-0.5 rounded-full border border-red-200">
+              合計: 0
+            </span>
+          </div>
+          <div id="modalStatsBars" class="space-y-2">
+            <!-- JSで6ステータスバー生成 -->
+          </div>
+        </div>
+
+        <!-- 全国図鑑（1025匹中）での各部門順位バッジ -->
+        <div>
+          <h4 class="text-xs sm:text-sm font-black text-slate-700 mb-2">全国1025匹の中でのランキング順位（大きい・高い順）</h4>
+          <div id="modalRankBadges" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <!-- JSで各部門の全国順位を生成 -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       アプリケーションロジック（JavaScript）
+  ========================================================= -->
+  <script>
+    /**
+     * ポケモンなんでもランキング メインスクリプト
+     * - PokéAPI GraphQL (beta.pokeapi.co/graphql/v1beta) を優先使用し、
+     *   1回のリクエストで全1025匹の日本語名・種族値・身長・重さ・捕捉率・伝説フラグを取得
+     * - 通信失敗時のフォールバックとして REST API 並列バッチ取得も実装
+     * - localStorage による高速キャッシュ対応
+     */
+
+    // ==========================================
+    // 1. 定数・マスターデータ定義
+    // ==========================================
+    const MAX_POKEMON_ID = 1025;
+    const CACHE_KEY = 'poke_ranking_all1025_v3';
+    const CACHE_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7日間キャッシュ有効
+
+    // 12個のランキングカテゴリ定義
+    const CATEGORIES = [
+      {
+        id: 'height',
+        label: '身長（たかさ）',
+        icon: '📏',
+        unit: 'm',
+        decimals: 1,
+        color: 'from-sky-500 to-blue-600',
+        barColor: 'bg-sky-500',
+        desc: 'PokéAPIのheight値（デシメートル）をメートル換算した高さ',
+        triviaTitle: '高さの記録は「ムゲンダイナ」が圧倒的！',
+        triviaBody: '通常フォルムで最も背が高いのはガラル地方の伝説ポケモン「ムゲンダイナ（20.0m）」！2位のホエルオー（14.5m）や3位のヘイラッシャ（12.0m）を大きく上回ります。逆に最も小さいのはバチュルやコスモッグなどの「0.1m（10cm）」です。'
+      },
+      {
+        id: 'weight',
+        label: '重さ（おもさ）',
+        icon: '⚖️',
+        unit: 'kg',
+        decimals: 1,
+        color: 'from-emerald-500 to-teal-600',
+        barColor: 'bg-emerald-500',
+        desc: 'PokéAPIのweight値（ヘクトグラム）をキログラム換算した重さ',
+        triviaTitle: '図鑑の上限「999.9kg」に並ぶ2匹のポケモン',
+        triviaBody: '公式図鑑データでは「999.9kg」がカンスト上限となっており、「コスモウム」と「テッカグヤ」の2匹が同率1位！逆に最も軽いのはガス状の「ゴース・ゴースト」や紙のように薄い「カミツルギ」などの「0.1kg（100g）」です。'
+      },
+      {
+        id: 'density',
+        label: '密度（重さ÷身長）',
+        icon: '🪨',
+        unit: 'kg/m',
+        decimals: 1,
+        color: 'from-purple-500 to-indigo-600',
+        barColor: 'bg-purple-500',
+        desc: '体重(kg) ÷ 身長(m) で算出した1メートルあたりの詰まり具合',
+        triviaTitle: 'コスモウムの異常な超高密度ボディ！',
+        triviaBody: '身長わずか0.1m（10cm）なのに重さが999.9kgもある「コスモウム」は、1mあたり換算で「9,999.0 kg/m」という桁違いの超密度！逆に身長1.6mで重さ0.1kgの「ゴースト」は「0.06 kg/m」と空気のようにスカスカです。'
+      },
+      {
+        id: 'totalStats',
+        label: '合計種族値',
+        icon: '👑',
+        unit: 'pt',
+        decimals: 0,
+        color: 'from-amber-500 to-orange-600',
+        barColor: 'bg-amber-500',
+        desc: 'HP・こうげき・ぼうぎょ・とくこう・とくぼう・すばやさの6項目合計',
+        triviaTitle: '創造神アルセウスを超える「720族」の頂点！',
+        triviaBody: '通常フォルムの合計種族値1位は「アルセウス（720）」！続いてミュウツー、ルギア、レックウザ、ザシアンなどの伝説ポケモンが「680」や「670」で並びます。一方、最も低いのはヨワシ（たんどくのすがた）の「175」です。'
+      },
+      {
+        id: 'hp',
+        label: 'HP（たいりょく）',
+        icon: '❤️',
+        unit: '',
+        decimals: 0,
+        color: 'from-rose-500 to-pink-600',
+        barColor: 'bg-rose-500',
+        desc: '打たれ強さの要となるHP種族値',
+        triviaTitle: '不動のHPキング「ハピナス（255）」',
+        triviaBody: '種族値の上限値である「255」を誇るハピナスが堂々の1位！2位のラッキー（250）、3位のアクジキング（223）と続きます。逆にHPが最も低いのはヌケニンの「1」（特性ふしぎなまもりを持つため）です。'
+      },
+      {
+        id: 'attack',
+        label: 'こうげき',
+        icon: '⚔️',
+        unit: '',
+        decimals: 0,
+        color: 'from-red-500 to-orange-600',
+        barColor: 'bg-red-500',
+        desc: '物理技の威力に影響するこうげき種族値',
+        triviaTitle: 'ウルトラビースト「カミツルギ」の驚異の攻撃力！',
+        triviaBody: '通常フォルムでのこうげき1位は、身長0.3m・重さ0.1kgの小さなウルトラビースト「カミツルギ（181）」！ゼクロムやレックウザ（150）を抑えてトップに君臨しています。'
+      },
+      {
+        id: 'defense',
+        label: 'ぼうぎょ',
+        icon: '🛡️',
+        unit: '',
+        decimals: 0,
+        color: 'from-yellow-500 to-amber-600',
+        barColor: 'bg-yellow-500',
+        desc: '物理技への硬さを決めるぼうぎょ種族値',
+        triviaTitle: 'ツボツボとツンデツンデの鉄壁コンビ！',
+        triviaBody: 'ぼうぎょ1位は「ツボツボ（230）」！2位の「ツンデツンデ（211）」やハガネール（200）とともに、物理攻撃をほぼ通さない鉄壁の要塞です。'
+      },
+      {
+        id: 'spAttack',
+        label: 'とくこう',
+        icon: '🔮',
+        unit: '',
+        decimals: 0,
+        color: 'from-indigo-500 to-purple-600',
+        barColor: 'bg-indigo-500',
+        desc: '特殊技の威力を決める特攻種族値',
+        triviaTitle: 'デオキシスとズガドーンが超火力でトップ争い！',
+        triviaBody: '通常フォルムのとくこう1位は「デオキシス（ノーマルフォルム：150）」や「ズガドーン（151）」「ミュウツー（154）」など、エスパーやウルトラビーストの超火力が上位を独占しています。'
+      },
+      {
+        id: 'spDefense',
+        label: 'とくぼう',
+        icon: '🔰',
+        unit: '',
+        decimals: 0,
+        color: 'from-teal-500 to-cyan-600',
+        barColor: 'bg-teal-500',
+        desc: '特殊技への耐性を決める特防種族値',
+        triviaTitle: '防御も特防も「ツボツボ（230）」が1位！',
+        triviaBody: 'なんと「ツボツボ」はぼうぎょ（230）だけでなく、とくぼう（230）でも全ポケモン中1位！ただしHPは20と極端に低いという極端なステータス配分をしています。'
+      },
+      {
+        id: 'speed',
+        label: 'すばやさ',
+        icon: '⚡',
+        unit: '',
+        decimals: 0,
+        color: 'from-cyan-500 to-sky-600',
+        barColor: 'bg-cyan-500',
+        desc: '行動順を決めるすばやさ種族値',
+        triviaTitle: '電気エネルギーの塊「レジエレキ（200）」が最速！',
+        triviaBody: 'ガラル地方の準伝説「レジエレキ（200）」が、長年1位だったテッカニン（160）やデオキシス（150）を大きく引き離して最速の座に君臨！逆に最も遅いのはツボツボやナマコブシなどの「5」です。'
+      },
+      {
+        id: 'baseExp',
+        label: '基礎経験値',
+        icon: '✨',
+        unit: 'EXP',
+        decimals: 0,
+        color: 'from-lime-500 to-green-600',
+        barColor: 'bg-lime-500',
+        desc: '倒したときに得られる経験値計算の基準値（base_experience）',
+        triviaTitle: '経験値稼ぎの象徴「ハピナス」がトップ！',
+        triviaBody: '基礎経験値1位は「ハピナス（608）」！通常の伝説ポケモン（約300〜340前後）の約2倍もの基礎経験値を持っており、歴代シリーズでレベル上げのパートナーとして愛されています。'
+      },
+      {
+        id: 'captureRate',
+        label: '捕捉率(捕まえやすさ)',
+        icon: '🔴',
+        unit: '/255',
+        decimals: 0,
+        color: 'from-red-600 to-rose-700',
+        barColor: 'bg-red-600',
+        desc: 'モンスターボールでの捕まえやすさ（最大255＝超簡単、最小3＝超激ムズ）',
+        triviaTitle: '「255」ならモンスターボール1発、伝説は「3」の激ムズ！',
+        triviaBody: '捕捉率「255」はキャタピー・ビードル・ポッポ・コイキングなど序盤のポケモンたち！逆に並べ替えを「小さい・低い順」にすると、ミュウツーやレックウザなど捕獲が超困難な「捕捉率 3」のポケモンがズラリと並びます。'
+      }
+    ];
+
+    // 日本語タイプ名・カラー定義
+    const TYPE_MAP = {
+      normal:   { ja: 'ノーマル', bg: 'bg-stone-400', text: 'text-white' },
+      fire:     { ja: 'ほのお',   bg: 'bg-orange-500', text: 'text-white' },
+      water:    { ja: 'みず',     bg: 'bg-blue-500', text: 'text-white' },
+      electric: { ja: 'でんき',   bg: 'bg-yellow-400', text: 'text-slate-900' },
+      grass:    { ja: 'くさ',     bg: 'bg-green-500', text: 'text-white' },
+      ice:      { ja: 'こおり',   bg: 'bg-cyan-400', text: 'text-slate-900' },
+      fighting: { ja: 'かくとう', bg: 'bg-red-700', text: 'text-white' },
+      poison:   { ja: 'どく',     bg: 'bg-purple-600', text: 'text-white' },
+      ground:   { ja: 'じめん',   bg: 'bg-amber-600', text: 'text-white' },
+      flying:   { ja: 'ひこう',   bg: 'bg-indigo-400', text: 'text-white' },
+      psychic:  { ja: 'エスパー', bg: 'bg-pink-500', text: 'text-white' },
+      bug:      { ja: 'むし',     bg: 'bg-lime-600', text: 'text-white' },
+      rock:     { ja: 'いわ',     bg: 'bg-yellow-700', text: 'text-white' },
+      ghost:    { ja: 'ゴースト', bg: 'bg-violet-800', text: 'text-white' },
+      dragon:   { ja: 'ドラゴン', bg: 'bg-indigo-700', text: 'text-white' },
+      dark:     { ja: 'あく',     bg: 'bg-neutral-800', text: 'text-white' },
+      steel:    { ja: 'はがね',   bg: 'bg-slate-500', text: 'text-white' },
+      fairy:    { ja: 'フェアリー', bg: 'bg-pink-400', text: 'text-white' }
+    };
+
+    // 世代判定ヘルパー
+    function getGeneration(id) {
+      if (id <= 151) return 1;
+      if (id <= 251) return 2;
+      if (id <= 386) return 3;
+      if (id <= 493) return 4;
+      if (id <= 649) return 5;
+      if (id <= 721) return 6;
+      if (id <= 809) return 7;
+      if (id <= 905) return 8;
+      return 9;
+    }
+
+    const GEN_NAMES = {
+      1: '第1世代（カントー）',
+      2: '第2世代（ジョウト）',
+      3: '第3世代（ホウエン）',
+      4: '第4世代（シンオウ）',
+      5: '第5世代（イッシュ）',
+      6: '第6世代（カロス）',
+      7: '第7世代（アローラ）',
+      8: '第8世代（ガラル・ヒスイ）',
+      9: '第9世代（パルデア）'
+    };
+
+    // ==========================================
+    // 2. アプリケーション状態管理
+    // ==========================================
+    const state = {
+      allPokemon: [],         // 全1025匹の正規化データ
+      currentCategory: 'height',
+      sortOrder: 'desc',      // 'desc' (大きい・高い順) | 'asc' (小さい・低い順)
+      genFilter: 'all',       // 'all' | '1'..'9'
+      typeFilter: 'all',      // 'all' | 'legendary_mythical' | 'non_legendary' | typeName
+      limit: 10,              // 10 | 20 | 50
+      searchQuery: '',        // 検索文字列
+      globalRanksCache: {}    // 全国1025匹中の各カテゴリ順位マップ
+    };
+
+    // ==========================================
+    // 3. データ取得ロジック（GraphQL優先 + RESTフォールバック + localStorageキャッシュ）
+    // ==========================================
+    async function loadPokemonData(forceRefresh = false) {
+      showLoading(true, 'PokéAPIから全国図鑑（全1,025匹）データを準備中...', 15);
+
+      // 古いバージョンのキャッシュが残っていれば削除
+      try {
+        localStorage.removeItem('poke_ranking_data_v2_1025');
+        localStorage.removeItem('poke_ranking_all1025_v2');
+      } catch (e) {}
+
+      // 1) localStorage キャッシュチェック（1025匹揃っている場合のみ有効）
+      if (!forceRefresh) {
+        try {
+          const cachedRaw = localStorage.getItem(CACHE_KEY);
+          if (cachedRaw) {
+            const cached = JSON.parse(cachedRaw);
+            if (cached && cached.timestamp && (Date.now() - cached.timestamp < CACHE_TTL_MS) && Array.isArray(cached.data) && cached.data.length >= MAX_POKEMON_ID) {
+              state.allPokemon = cached.data;
+              computeGlobalRanks();
+              updateStatusBadge('ready', `キャッシュ読込完了 (${state.allPokemon.length.toLocaleString()}匹)`);
+              showLoading(false);
+              renderAll();
+              return;
+            }
+          }
+        } catch (e) {
+          console.warn('キャッシュ読み込みスキップ:', e);
+        }
+      }
+
+      // 2) PokéAPI GraphQL エンドポイントから1リクエストで全1025匹を一括取得
+      // ※フィールド名変更によるエラーを防ぐため、確実に通るシンプルなクエリ（pokemon_v2_pokemon + pokemon_v2_pokemonspecies）を使用
+      try {
+        showLoading(true, 'PokéAPI GraphQLから全1,025匹の日本語データ・種族値を一括取得中...', 45);
+        const query = `
+          query GetAllPokemon1025 {
+            pokemon_v2_pokemon(where: {id: {_lte: ${MAX_POKEMON_ID}}}, order_by: {id: asc}) {
+              id
+              name
+              height
+              weight
+              base_experience
+              pokemon_v2_pokemontypes(order_by: {slot: asc}) {
+                pokemon_v2_type {
+                  name
+                }
+              }
+              pokemon_v2_pokemonstats {
+                base_stat
+                pokemon_v2_stat {
+                  name
+                }
+              }
+            }
+            pokemon_v2_pokemonspecies(where: {id: {_lte: ${MAX_POKEMON_ID}}}, order_by: {id: asc}) {
+              id
+              capture_rate
+              is_legendary
+              is_mythical
+              pokemon_v2_pokemonspeciesnames(where: {language_id: {_in: [1, 11]}}) {
+                name
+                genus
+                language_id
+              }
+            }
+          }
+        `;
+
+        const response = await fetch('https://beta.pokeapi.co/graphql/v1beta', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query })
+        });
+
+        if (!response.ok) throw new Error(`GraphQL HTTP Error: ${response.status}`);
+        const json = await response.json();
+        if (json.errors) {
+          console.warn('GraphQL Errors:', json.errors);
+        }
+        if (!json.data || !Array.isArray(json.data.pokemon_v2_pokemon) || json.data.pokemon_v2_pokemon.length < MAX_POKEMON_ID) {
+          throw new Error('GraphQLデータ件数不足または構造エラー');
+        }
+
+        showLoading(true, '全1,025匹のデータをランキング用に集計中...', 85);
+
+        // species配列をIDで高速ルックアップできるようMap化
+        const speciesMap = new Map();
+        (json.data.pokemon_v2_pokemonspecies || []).forEach(sp => {
+          speciesMap.set(sp.id, sp);
+        });
+
+        const normalized = json.data.pokemon_v2_pokemon.map(p => {
+          const spec = speciesMap.get(p.id) || {};
+          const names = spec.pokemon_v2_pokemonspeciesnames || [];
+          // language_id: 11 が漢字混じり日本語(ja), 1 がひらがな・カタカナ(ja-Hrkt)
+          const jaObj = names.find(n => n.language_id === 11) || names.find(n => n.language_id === 1);
+          const jaName = jaObj ? jaObj.name : p.name;
+          const genus = jaObj && jaObj.genus ? jaObj.genus : '';
+
+          const statsMap = {};
+          (p.pokemon_v2_pokemonstats || []).forEach(s => {
+            statsMap[s.pokemon_v2_stat.name] = s.base_stat;
+          });
+
+          const hp = statsMap['hp'] || 0;
+          const attack = statsMap['attack'] || 0;
+          const defense = statsMap['defense'] || 0;
+          const spAttack = statsMap['special-attack'] || 0;
+          const spDefense = statsMap['special-defense'] || 0;
+          const speed = statsMap['speed'] || 0;
+          const totalStats = hp + attack + defense + spAttack + spDefense + speed;
+
+          const heightM = Number((p.height / 10).toFixed(1));
+          const weightKg = Number((p.weight / 10).toFixed(1));
+          const density = heightM > 0 ? Number((weightKg / heightM).toFixed(2)) : 0;
+
+          return {
+            id: p.id,
+            enName: p.name,
+            name: jaName,
+            genus,
+            gen: getGeneration(p.id),
+            types: (p.pokemon_v2_pokemontypes || []).map(t => t.pokemon_v2_type.name),
+            height: heightM,
+            weight: weightKg,
+            density,
+            hp,
+            attack,
+            defense,
+            spAttack,
+            spDefense,
+            speed,
+            totalStats,
+            baseExp: p.base_experience || 0,
+            captureRate: spec.capture_rate || 0,
+            isLegendary: Boolean(spec.is_legendary),
+            isMythical: Boolean(spec.is_mythical)
+          };
+        });
+
+        state.allPokemon = normalized;
+        saveToCache(normalized);
+        computeGlobalRanks();
+        updateStatusBadge('ready', `PokéAPI取得完了 (${normalized.length.toLocaleString()}匹)`);
+        showLoading(false);
+        renderAll();
+
+      } catch (err) {
+        console.warn('GraphQL取得に失敗したためREST APIフォールバック（全1025匹取得）を実行します:', err);
+        await loadFromRestFallback();
+      }
+    }
+
+    // GraphQLが使えない環境向けのREST API高速並列バッチ取得フォールバック（1〜1025番まで全1025匹を取得）
+    async function loadFromRestFallback() {
+      try {
+        const totalCount = MAX_POKEMON_ID;
+        showLoading(true, `REST APIから全国図鑑（全${totalCount.toLocaleString()}匹）を並列取得中...`, 5);
+        const ids = Array.from({ length: totalCount }, (_, i) => i + 1);
+        const results = [];
+        const batchSize = 50;
+
+        for (let i = 0; i < ids.length; i += batchSize) {
+          const batch = ids.slice(i, i + batchSize);
+          const batchData = await Promise.all(batch.map(async (id) => {
+            const [pRes, sRes] = await Promise.all([
+              fetch(`https://pokeapi.co/api/v2/pokemon/${id}`).then(r => r.json()),
+              fetch(`https://pokeapi.co/api/v2/pokemon-species/${id}`).then(r => r.json())
+            ]);
+            const jaObj = (sRes.names || []).find(n => n.language.name === 'ja') || (sRes.names || []).find(n => n.language.name === 'ja-Hrkt');
+            const genusObj = (sRes.genera || []).find(g => g.language.name === 'ja') || (sRes.genera || []).find(g => g.language.name === 'ja-Hrkt');
+            const statsMap = {};
+            pRes.stats.forEach(st => { statsMap[st.stat.name] = st.base_stat; });
+
+            const hp = statsMap['hp'] || 0;
+            const attack = statsMap['attack'] || 0;
+            const defense = statsMap['defense'] || 0;
+            const spAttack = statsMap['special-attack'] || 0;
+            const spDefense = statsMap['special-defense'] || 0;
+            const speed = statsMap['speed'] || 0;
+            const heightM = Number((pRes.height / 10).toFixed(1));
+            const weightKg = Number((pRes.weight / 10).toFixed(1));
+
+            return {
+              id: pRes.id,
+              enName: pRes.name,
+              name: jaObj ? jaObj.name : pRes.name,
+              genus: genusObj ? genusObj.genus : '',
+              gen: getGeneration(pRes.id),
+              types: pRes.types.map(t => t.type.name),
+              height: heightM,
+              weight: weightKg,
+              density: heightM > 0 ? Number((weightKg / heightM).toFixed(2)) : 0,
+              hp, attack, defense, spAttack, spDefense, speed,
+              totalStats: hp + attack + defense + spAttack + spDefense + speed,
+              baseExp: pRes.base_experience || 0,
+              captureRate: sRes.capture_rate || 0,
+              isLegendary: Boolean(sRes.is_legendary),
+              isMythical: Boolean(sRes.is_mythical)
+            };
+          }));
+          results.push(...batchData);
+          const pct = Math.min(98, 5 + Math.round((results.length / totalCount) * 93));
+          showLoading(true, `REST API取得中... (${results.length.toLocaleString()} / ${totalCount.toLocaleString()}匹)`, pct);
+        }
+
+        state.allPokemon = results;
+        saveToCache(results);
+        computeGlobalRanks();
+        updateStatusBadge('ready', `REST API取得完了 (${results.length.toLocaleString()}匹)`);
+        showLoading(false);
+        renderAll();
+      } catch (fallbackErr) {
+        console.error('REST APIフォールバックも失敗:', fallbackErr);
+        updateStatusBadge('error', '通信エラー');
+        document.getElementById('loadingTitle').textContent = 'PokéAPIとの通信に失敗しました';
+        document.getElementById('loadingSub').textContent = 'インターネット接続をご確認のうえ、右上の再読み込みボタンを押してください。';
+      }
+    }
+
+    function saveToCache(data) {
+      if (!Array.isArray(data) || data.length < MAX_POKEMON_ID) return;
+      try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify({
+          timestamp: Date.now(),
+          data
+        }));
+      } catch (e) {
+        console.warn('localStorage容量制限のためキャッシュ保存をスキップしました:', e);
+      }
+    }
+
+    // 全国全データの中での各カテゴリ順位（同率考慮）を事前計算
+    function computeGlobalRanks() {
+      const rankMap = {};
+      CATEGORIES.forEach(cat => {
+        const sorted = [...state.allPokemon].sort((a, b) => b[cat.id] - a[cat.id]);
+        rankMap[cat.id] = {};
+        let currentRank = 1;
+        sorted.forEach((p, idx) => {
+          if (idx > 0 && p[cat.id] < sorted[idx - 1][cat.id]) {
+            currentRank = idx + 1;
+          }
+          rankMap[cat.id][p.id] = currentRank;
+        });
+      });
+      state.globalRanksCache = rankMap;
+    }
+
+    // ==========================================
+    // 4. UIレンダリング制御
+    // ==========================================
+    function renderCategoryButtons() {
+      const grid = document.getElementById('categoryGrid');
+      grid.innerHTML = CATEGORIES.map(cat => {
+        const isActive = cat.id === state.currentCategory;
+        return `
+          <button type="button" data-cat="${cat.id}"
+            class="cat-btn group relative flex items-center gap-2 p-2.5 sm:p-3 rounded-2xl border-2 text-left transition-all duration-150 active:scale-95 ${
+              isActive
+                ? `bg-gradient-to-r ${cat.color} text-white border-transparent shadow-md ring-2 ring-offset-1 ring-red-400`
+                : 'bg-slate-50 hover:bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+            }">
+            <span class="text-lg sm:text-xl shrink-0">${cat.icon}</span>
+            <span class="text-xs sm:text-sm font-extrabold leading-tight line-clamp-1">${cat.label}</span>
+          </button>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.cat-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.currentCategory = btn.dataset.cat;
+          renderCategoryButtons();
+          renderRanking();
+        });
+      });
+    }
+
+    function renderAll() {
+      renderCategoryButtons();
+      renderRanking();
+    }
+
+    function renderRanking() {
+      if (!state.allPokemon.length) return;
+
+      const catObj = CATEGORIES.find(c => c.id === state.currentCategory);
+
+      // 1) 豆知識ボックスの更新
+      document.getElementById('triviaTitle').textContent = catObj.triviaTitle;
+      document.getElementById('triviaBody').textContent = catObj.triviaBody;
+
+      // 2) フィルタリング実行
+      let filtered = state.allPokemon.filter(p => {
+        if (state.genFilter !== 'all' && p.gen !== Number(state.genFilter)) return false;
+        if (state.typeFilter === 'legendary_mythical') {
+          if (!p.isLegendary && !p.isMythical) return false;
+        } else if (state.typeFilter === 'non_legendary') {
+          if (p.isLegendary || p.isMythical) return false;
+        } else if (state.typeFilter !== 'all') {
+          if (!p.types.includes(state.typeFilter)) return false;
+        }
+        return true;
+      });
+
+      const resultsSection = document.getElementById('rankingResults');
+      const emptyState = document.getElementById('emptyState');
+
+      if (filtered.length === 0) {
+        resultsSection.classList.add('hidden');
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      resultsSection.classList.remove('hidden');
+      emptyState.classList.add('hidden');
+
+      // 3) ソート実行（同値の場合は図鑑No昇順）
+      const key = catObj.id;
+      filtered.sort((a, b) => {
+        if (b[key] !== a[key]) {
+          return state.sortOrder === 'desc' ? b[key] - a[key] : a[key] - b[key];
+        }
+        return a.id - b.id;
+      });
+
+      // 同率順位の計算
+      let currentRank = 1;
+      const rankedList = filtered.map((p, idx) => {
+        if (idx > 0 && p[key] !== filtered[idx - 1][key]) {
+          currentRank = idx + 1;
+        }
+        return { ...p, rank: currentRank };
+      });
+
+      // 4) 平均値・最大値計算（バーの相対長さ用）
+      const sum = filtered.reduce((acc, p) => acc + p[key], 0);
+      const avg = sum / filtered.length;
+      const maxVal = Math.max(...filtered.map(p => p[key]), 0.0001);
+
+      // 見出し・サマリー更新
+      const orderText = state.sortOrder === 'desc' ? '大きい・高い順 TOP' : '小さい・低い順 ワースト';
+      document.getElementById('rankingHeading').innerHTML = `
+        <span>${catObj.icon}</span>
+        <span>${catObj.label}ランキング</span>
+        <span class="text-xs sm:text-sm bg-red-100 text-red-700 px-3 py-1 rounded-full font-black">${orderText} ${state.limit}</span>
+      `;
+      document.getElementById('rankingSubHeading').textContent = catObj.desc;
+      document.getElementById('statCount').textContent = `${filtered.length.toLocaleString()}匹`;
+      document.getElementById('statAvg').textContent = `${formatNumber(avg, catObj.decimals)} ${catObj.unit}`;
+
+      const headerBadge = document.getElementById('headerTargetBadge');
+      if (headerBadge) {
+        headerBadge.textContent = state.genFilter === 'all' && state.typeFilter === 'all'
+          ? `全 ${filtered.length.toLocaleString()} 匹対象`
+          : `絞り込み中: ${filtered.length.toLocaleString()} / ${state.allPokemon.length.toLocaleString()} 匹`;
+      }
+
+      // 5) 検索クエリがある場合の順位検索バナー表示
+      const query = state.searchQuery.trim();
+      const searchBanner = document.getElementById('searchResultBanner');
+      let displaySlice = rankedList.slice(0, state.limit);
+
+      if (query) {
+        const matched = rankedList.filter(p =>
+          p.name.includes(query) ||
+          String(p.id) === query ||
+          p.enName.toLowerCase().includes(query.toLowerCase())
+        );
+        searchBanner.classList.remove('hidden');
+        if (matched.length > 0) {
+          const topMatch = matched[0];
+          searchBanner.textContent = `🔍 「${topMatch.name}」は現在の条件で ${topMatch.rank}位（${formatNumber(topMatch[key], catObj.decimals)}${catObj.unit}）です！`;
+          // 検索ヒットしたポケモンがTOP圏外の場合もリスト末尾に追加表示して確認できるようにする
+          const existingIds = new Set(displaySlice.map(x => x.id));
+          matched.slice(0, 5).forEach(m => {
+            if (!existingIds.has(m.id)) {
+              displaySlice.push({ ...m, isSearchExtra: true });
+            }
+          });
+        } else {
+          searchBanner.textContent = `🔍 「${query}」に一致するポケモンは現在の絞り込み条件内にいません`;
+        }
+      } else {
+        searchBanner.classList.add('hidden');
+      }
+
+      // 6) TOP 3 表彰台カード描画
+      const top3 = displaySlice.slice(0, 3);
+      const podiumGrid = document.getElementById('podiumGrid');
+      podiumGrid.innerHTML = top3.map((p, idx) => {
+        const medalStyles = [
+          { badge: 'medal-gold text-amber-950', border: 'border-amber-400 ring-4 ring-amber-200/60', crown: '👑 1位' },
+          { badge: 'medal-silver text-slate-900', border: 'border-slate-300', crown: '🥈 2位' },
+          { badge: 'medal-bronze text-white', border: 'border-orange-300', crown: '🥉 3位' }
+        ];
+        const style = medalStyles[idx] || medalStyles[2];
+        const ratioPct = Math.min(100, Math.max(4, Math.round((p[key] / maxVal) * 100)));
+        const isHighlighted = query && (p.name.includes(query) || String(p.id) === query);
+
+        return `
+          <div onclick="openPokemonModal(${p.id})"
+            class="cursor-pointer bg-white rounded-3xl p-4 sm:p-5 border-2 ${style.border} ${isHighlighted ? 'ring-4 ring-blue-500' : ''} shadow-md hover:shadow-xl hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between relative overflow-hidden group">
+            <!-- 背景装飾ナンバー -->
+            <span class="absolute -right-2 -bottom-4 text-7xl font-black text-slate-100 select-none pointer-events-none group-hover:text-slate-200/80 transition">
+              #${p.rank}
+            </span>
+
+            <div>
+              <!-- 上段：メダル順位 & 図鑑No -->
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="${style.badge} px-3.5 py-1 rounded-full text-xs sm:text-sm font-black tracking-wide">
+                  ${p.rank}位
+                </span>
+                <div class="flex items-center gap-1.5">
+                  ${(p.isLegendary || p.isMythical) ? '<span class="bg-amber-100 text-amber-800 text-[10px] font-black px-2 py-0.5 rounded-full">✨伝説・幻</span>' : ''}
+                  <span class="text-xs font-extrabold text-slate-400">No.${String(p.id).padStart(4, '0')}</span>
+                </div>
+              </div>
+
+              <!-- 中段：スプライト画像 & 名前・タイプ -->
+              <div class="flex items-center gap-3 my-2">
+                <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-slate-50 border border-slate-100 p-1.5 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <img src="${getArtworkUrl(p.id)}" alt="${p.name}" loading="lazy"
+                    onerror="this.onerror=null;this.src='${getFallbackSpriteUrl(p.id)}'"
+                    class="w-full h-full object-contain drop-shadow" />
+                </div>
+                <div class="min-w-0 flex-1">
+                  <h3 class="text-lg sm:text-xl font-black text-slate-800 truncate group-hover:text-red-600 transition">
+                    ${p.name}
+                  </h3>
+                  <p class="text-[11px] font-bold text-slate-400 truncate">${GEN_NAMES[p.gen]}</p>
+                  <div class="flex flex-wrap gap-1 mt-1.5">
+                    ${renderTypeBadges(p.types)}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 下段：数値 & 比較バー -->
+            <div class="mt-3 pt-3 border-t border-slate-100 relative z-10">
+              <div class="flex items-baseline justify-between mb-1.5">
+                <span class="text-xs font-bold text-slate-500">${catObj.label}</span>
+                <div class="text-right">
+                  <span class="text-2xl sm:text-3xl font-black text-slate-900">${formatNumber(p[key], catObj.decimals)}</span>
+                  <span class="text-xs sm:text-sm font-extrabold text-slate-500 ml-0.5">${catObj.unit}</span>
+                </div>
+              </div>
+              <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+                <div class="${catObj.barColor} h-full rounded-full transition-all duration-500" style="width: ${ratioPct}%"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 7) 4位以降のリスト描画
+      const restList = displaySlice.slice(3);
+      const listContainer = document.getElementById('listContainer');
+      const rankingListEl = document.getElementById('rankingList');
+
+      if (restList.length === 0) {
+        listContainer.classList.add('hidden');
+      } else {
+        listContainer.classList.remove('hidden');
+        rankingListEl.innerHTML = restList.map(p => {
+          const ratioPct = Math.min(100, Math.max(2, Math.round((p[key] / maxVal) * 100)));
+          const isHighlighted = query && (p.name.includes(query) || String(p.id) === query);
+
+          return `
+            <div onclick="openPokemonModal(${p.id})"
+              class="cursor-pointer px-3 sm:px-6 py-3 hover:bg-red-50/50 transition flex items-center gap-2.5 sm:gap-4 ${
+                isHighlighted ? 'bg-blue-50/90 ring-2 ring-inset ring-blue-400' : ''
+              }">
+              <!-- 順位バッジ -->
+              <div class="w-10 sm:w-12 text-center shrink-0">
+                <span class="inline-block bg-slate-100 text-slate-700 font-black text-xs sm:text-sm px-2.5 py-1 rounded-xl">
+                  ${p.rank}位
+                </span>
+                ${p.isSearchExtra ? '<span class="block text-[9px] font-black text-blue-600 mt-0.5">検索ヒット</span>' : ''}
+              </div>
+
+              <!-- スプライト画像 -->
+              <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-slate-50 border border-slate-200/70 p-1 flex items-center justify-center shrink-0">
+                <img src="${getArtworkUrl(p.id)}" alt="${p.name}" loading="lazy"
+                  onerror="this.onerror=null;this.src='${getFallbackSpriteUrl(p.id)}'"
+                  class="w-full h-full object-contain" />
+              </div>
+
+              <!-- 名前・図鑑No・タイプ -->
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[11px] font-bold text-slate-400">No.${String(p.id).padStart(4, '0')}</span>
+                  <h4 class="text-sm sm:text-base font-black text-slate-800 truncate">${p.name}</h4>
+                  ${(p.isLegendary || p.isMythical) ? '<span class="text-[10px] bg-amber-100 text-amber-800 font-black px-1.5 py-0.2 rounded">✨伝説</span>' : ''}
+                </div>
+                <div class="flex items-center gap-1 mt-1 flex-wrap">
+                  ${renderTypeBadges(p.types)}
+                </div>
+              </div>
+
+              <!-- 数値 & 相対バー -->
+              <div class="w-28 sm:w-48 shrink-0 text-right">
+                <div class="mb-1">
+                  <span class="text-base sm:text-lg font-black text-slate-900">${formatNumber(p[key], catObj.decimals)}</span>
+                  <span class="text-xs font-bold text-slate-500 ml-0.5">${catObj.unit}</span>
+                </div>
+                <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                  <div class="${catObj.barColor} h-full rounded-full transition-all duration-500" style="width: ${ratioPct}%"></div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    // ==========================================
+    // 5. ポケモン詳細モーダル表示（日本語図鑑説明文もリアルタイム取得）
+    // ==========================================
+    async function openPokemonModal(pokemonId) {
+      const p = state.allPokemon.find(item => item.id === pokemonId);
+      if (!p) return;
+
+      const modal = document.getElementById('detailModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      // 基本情報のセット
+      document.getElementById('modalImg').src = getArtworkUrl(p.id);
+      document.getElementById('modalImg').onerror = function() { this.src = getFallbackSpriteUrl(p.id); };
+      document.getElementById('modalNo').textContent = `No.${String(p.id).padStart(4, '0')}`;
+      document.getElementById('modalGen').textContent = GEN_NAMES[p.gen];
+      document.getElementById('modalName').textContent = p.name;
+      document.getElementById('modalGenus').textContent = p.genus || 'ポケモン';
+
+      const specialBadge = document.getElementById('modalSpecialBadge');
+      if (p.isLegendary || p.isMythical) {
+        specialBadge.textContent = p.isMythical ? '✨ まぼろしのポケモン' : '✨ でんせつのポケモン';
+        specialBadge.classList.remove('hidden');
+      } else {
+        specialBadge.classList.add('hidden');
+      }
+
+      document.getElementById('modalTypes').innerHTML = renderTypeBadges(p.types);
+
+      // ボディ数値
+      document.getElementById('modalHeight').textContent = `${formatNumber(p.height, 1)} m`;
+      document.getElementById('modalWeight').textContent = `${formatNumber(p.weight, 1)} kg`;
+      document.getElementById('modalDensity').textContent = `${formatNumber(p.density, 1)} kg/m`;
+      document.getElementById('modalCapture').textContent = `${p.captureRate} / 255`;
+      document.getElementById('modalExp').textContent = `${p.baseExp} EXP`;
+      document.getElementById('modalTotalStats').textContent = `合計種族値: ${p.totalStats}`;
+
+      // 6種族値バー
+      const statItems = [
+        { label: 'HP', val: p.hp, color: 'bg-rose-500' },
+        { label: 'こうげき', val: p.attack, color: 'bg-orange-500' },
+        { label: 'ぼうぎょ', val: p.defense, color: 'bg-amber-500' },
+        { label: 'とくこう', val: p.spAttack, color: 'bg-indigo-500' },
+        { label: 'とくぼう', val: p.spDefense, color: 'bg-teal-500' },
+        { label: 'すばやさ', val: p.speed, color: 'bg-sky-500' }
+      ];
+      document.getElementById('modalStatsBars').innerHTML = statItems.map(st => {
+        const pct = Math.min(100, Math.round((st.val / 255) * 100));
+        return `
+          <div class="flex items-center gap-2.5 text-xs">
+            <span class="w-16 font-extrabold text-slate-600 shrink-0">${st.label}</span>
+            <span class="w-8 font-black text-slate-800 text-right shrink-0">${st.val}</span>
+            <div class="flex-1 bg-slate-100 h-2.5 rounded-full overflow-hidden">
+              <div class="${st.color} h-full rounded-full" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 全国順位バッジ（主要8部門）
+      const badgeCats = ['height', 'weight', 'density', 'totalStats', 'hp', 'attack', 'defense', 'speed'];
+      document.getElementById('modalRankBadges').innerHTML = badgeCats.map(cId => {
+        const cInfo = CATEGORIES.find(c => c.id === cId);
+        const rank = state.globalRanksCache[cId]?.[p.id] || '-';
+        const isTop10 = typeof rank === 'number' && rank <= 10;
+        return `
+          <div class="border ${isTop10 ? 'bg-amber-50 border-amber-300' : 'bg-slate-50 border-slate-200'} rounded-xl p-2 text-center">
+            <span class="text-[10px] font-bold text-slate-500 block truncate">${cInfo.icon} ${cInfo.label}</span>
+            <span class="text-sm font-black ${isTop10 ? 'text-amber-700' : 'text-slate-800'}">${rank}位</span>
+          </div>
+        `;
+      }).join('');
+
+      // 日本語図鑑説明文（flavor_text_entries）をPokéAPIから非同期取得
+      const flavorEl = document.getElementById('modalFlavorText');
+      flavorEl.textContent = '図鑑の説明文を読み込み中...';
+      try {
+        const res = await fetch(`https://pokeapi.co/api/v2/pokemon-species/${p.id}`);
+        if (res.ok) {
+          const specData = await res.json();
+          const entries = specData.flavor_text_entries || [];
+          // 漢字混じり日本語(ja)を優先、なければひらがな(ja-Hrkt)
+          const jaEntries = entries.filter(e => e.language.name === 'ja');
+          const hrktEntries = entries.filter(e => e.language.name === 'ja-Hrkt');
+          const chosen = (jaEntries.length ? jaEntries[jaEntries.length - 1] : hrktEntries[hrktEntries.length - 1]);
+          if (chosen) {
+            flavorEl.textContent = chosen.flavor_text.replace(/[\n\f\r]/g, ' ');
+          } else {
+            flavorEl.textContent = '日本語の図鑑説明文データが見つかりませんでした。';
+          }
+        }
+      } catch (e) {
+        flavorEl.textContent = '図鑑説明文の取得をスキップしました。';
+      }
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('detailModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // ==========================================
+    // 6. ユーティリティ関数
+    // ==========================================
+    function getArtworkUrl(id) {
+      return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`;
+    }
+
+    function getFallbackSpriteUrl(id) {
+      return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;
+    }
+
+    function renderTypeBadges(types) {
+      return types.map(t => {
+        const info = TYPE_MAP[t] || { ja: t, bg: 'bg-slate-400', text: 'text-white' };
+        return `<span class="${info.bg} ${info.text} text-[10px] sm:text-[11px] font-extrabold px-2 py-0.5 rounded-md shadow-xs">${info.ja}</span>`;
+      }).join('');
+    }
+
+    function formatNumber(num, decimals = 0) {
+      if (typeof num !== 'number' || isNaN(num)) return '0';
+      return num.toLocaleString('ja-JP', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      });
+    }
+
+    function showLoading(show, text = '', pct = 0) {
+      const sec = document.getElementById('loadingSection');
+      if (show) {
+        sec.classList.remove('hidden');
+        document.getElementById('rankingResults').classList.add('hidden');
+        if (text) document.getElementById('loadingTitle').textContent = text;
+        if (pct > 0) document.getElementById('loadingBar').style.width = `${pct}%`;
+      } else {
+        sec.classList.add('hidden');
+      }
+    }
+
+    function updateStatusBadge(status, text) {
+      const dot = document.getElementById('statusDot');
+      const label = document.getElementById('statusText');
+      label.textContent = text;
+      dot.className = 'w-2.5 h-2.5 rounded-full ' + (
+        status === 'ready' ? 'bg-emerald-400' :
+        status === 'error' ? 'bg-rose-400' : 'bg-yellow-300 animate-pulse'
+      );
+    }
+
+    // ==========================================
+    // 7. イベントリスナー初期化
+    // ==========================================
+    function bindEvents() {
+      // 地方・世代フィルター
+      document.getElementById('genFilter').addEventListener('change', (e) => {
+        state.genFilter = e.target.value;
+        renderRanking();
+      });
+
+      // タイプフィルター
+      document.getElementById('typeFilter').addEventListener('change', (e) => {
+        state.typeFilter = e.target.value;
+        renderRanking();
+      });
+
+      // 並べ替え順ボタン
+      const descBtn = document.getElementById('sortDescBtn');
+      const ascBtn = document.getElementById('sortAscBtn');
+      descBtn.addEventListener('click', () => {
+        state.sortOrder = 'desc';
+        descBtn.className = 'py-1.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold transition bg-red-500 text-white shadow-sm';
+        ascBtn.className = 'py-1.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold transition text-slate-600 hover:text-slate-900';
+        renderRanking();
+      });
+      ascBtn.addEventListener('click', () => {
+        state.sortOrder = 'asc';
+        ascBtn.className = 'py-1.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold transition bg-blue-600 text-white shadow-sm';
+        descBtn.className = 'py-1.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold transition text-slate-600 hover:text-slate-900';
+        renderRanking();
+      });
+
+      // 表示件数ボタン
+      document.querySelectorAll('.limit-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.limit = Number(btn.dataset.limit);
+          document.querySelectorAll('.limit-btn').forEach(b => {
+            b.className = 'limit-btn py-1.5 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900';
+          });
+          btn.className = 'limit-btn py-1.5 rounded-xl text-xs font-extrabold bg-slate-800 text-white shadow-sm';
+          renderRanking();
+        });
+      });
+
+      // 検索インプット
+      const searchInput = document.getElementById('searchInput');
+      const clearBtn = document.getElementById('clearSearchBtn');
+      searchInput.addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        clearBtn.classList.toggle('hidden', !state.searchQuery);
+        renderRanking();
+      });
+      clearBtn.addEventListener('click', () => {
+        state.searchQuery = '';
+        searchInput.value = '';
+        clearBtn.classList.add('hidden');
+        renderRanking();
+      });
+
+      // フィルターリセットボタン
+      document.getElementById('resetFiltersBtn').addEventListener('click', () => {
+        state.genFilter = 'all';
+        state.typeFilter = 'all';
+        state.searchQuery = '';
+        document.getElementById('genFilter').value = 'all';
+        document.getElementById('typeFilter').value = 'all';
+        searchInput.value = '';
+        clearBtn.classList.add('hidden');
+        renderRanking();
+      });
+
+      // データ強制再取得ボタン
+      document.getElementById('refreshDataBtn').addEventListener('click', () => {
+        updateStatusBadge('loading', '再取得中...');
+        loadPokemonData(true);
+      });
+
+      // モーダル閉じる操作
+      document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+      document.getElementById('detailModal').addEventListener('click', (e) => {
+        if (e.target.id === 'detailModal') closeModal();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeModal();
+      });
+    }
+
+    // アプリ起動
+    window.addEventListener('DOMContentLoaded', () => {
+      // 初期状態のフィルターUIを明示的に「すべて（全1,025匹）」に設定
+      state.genFilter = 'all';
+      state.typeFilter = 'all';
+      document.getElementById('genFilter').value = 'all';
+      document.getElementById('typeFilter').value = 'all';
+
+      bindEvents();
+      renderCategoryButtons();
+      loadPokemonData(false);
+    });
+  </script>
+</body>
+</html>

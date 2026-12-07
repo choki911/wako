@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ポケモンシルエットクイズ「だーれだ？」</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: M PLUS Rounded 1c -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+            background-color: #f0f4f8;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* アイキャッチ風の集中線・サンバースト背景 */
+        .eyecatch-bg {
+            background: repeating-conic-gradient(
+                from 0deg,
+                #ef4444 0deg 15deg,
+                #dc2626 15deg 30deg
+            );
+            position: relative;
+            overflow: hidden;
+            transition: background 0.5s ease;
+        }
+
+        /* 正解時のゴールドサンバースト背景 */
+        .eyecatch-bg.correct-mode {
+            background: repeating-conic-gradient(
+                from 0deg,
+                #f59e0b 0deg 15deg,
+                #fbbf24 15deg 30deg
+            );
+            animation: bgRotate 20s linear infinite;
+        }
+
+        @keyframes bgRotate {
+            from { background-position: 0 0; }
+            to { background-position: 100px 100px; }
+        }
+
+        .eyecatch-bg::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at center, rgba(255,255,255,0.28) 0%, rgba(0,0,0,0.28) 100%);
+            pointer-events: none;
+        }
+
+        /* シルエットエフェクト */
+        .pokemon-img {
+            transition: filter 0.6s cubic-bezier(0.22, 1, 0.36, 1), transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+            filter: drop-shadow(0 12px 16px rgba(0,0,0,0.35));
+            will-change: filter, transform;
+        }
+
+        .pokemon-img.silhouette {
+            filter: brightness(0) invert(14%) sepia(56%) saturate(3031%) hue-rotate(207deg) brightness(93%) contrast(103%) drop-shadow(0 10px 15px rgba(0,0,0,0.4));
+            transform: scale(0.95);
+        }
+
+        .pokemon-img.revealed {
+            filter: brightness(1) drop-shadow(0 15px 25px rgba(0,0,0,0.4));
+            transform: scale(1.06);
+        }
+
+        /* 正解時の喜びジャンプアニメーション */
+        @keyframes celebrateJump {
+            0%   { transform: scale(0.95) translateY(0); }
+            30%  { transform: scale(1.18) translateY(-18px) rotate(-3deg); }
+            55%  { transform: scale(1.05) translateY(0) rotate(2deg); }
+            75%  { transform: scale(1.12) translateY(-8px) rotate(-1deg); }
+            100% { transform: scale(1.08) translateY(0) rotate(0deg); }
+        }
+        .pokemon-img.celebrate {
+            filter: brightness(1.05) drop-shadow(0 0 22px rgba(255, 255, 255, 0.9)) drop-shadow(0 15px 25px rgba(0,0,0,0.35));
+            animation: celebrateJump 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* 正解時の後光（サンバーストリング） */
+        @keyframes glowPulse {
+            0% { transform: scale(0.4); opacity: 0; }
+            40% { opacity: 0.95; }
+            100% { transform: scale(1.5); opacity: 0; }
+        }
+        .celebrate-ring {
+            position: absolute;
+            width: 220px;
+            height: 220px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(253,224,71,0.6) 45%, rgba(253,224,71,0) 70%);
+            pointer-events: none;
+            animation: glowPulse 0.9s ease-out forwards;
+        }
+
+        /* 画面フラッシュ演出 */
+        @keyframes screenFlash {
+            0% { opacity: 0.75; }
+            100% { opacity: 0; }
+        }
+        .flash-overlay {
+            position: absolute;
+            inset: 0;
+            background: #ffffff;
+            pointer-events: none;
+            z-index: 25;
+            animation: screenFlash 0.45s ease-out forwards;
+        }
+
+        /* モンスターボール風のローディングスピナー */
+        .pokeball-spinner {
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            background: linear-gradient(to bottom, #ef4444 0%, #ef4444 46%, #1f2937 46%, #1f2937 54%, #ffffff 54%, #ffffff 100%);
+            border: 4px solid #1f2937;
+            position: relative;
+            animation: spin-bounce 1.2s infinite ease-in-out;
+            box-shadow: 0 8px 15px rgba(0,0,0,0.2);
+        }
+
+        .pokeball-spinner::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 18px;
+            height: 18px;
+            background-color: #ffffff;
+            border: 4px solid #1f2937;
+            border-radius: 50%;
+        }
+
+        @keyframes spin-bounce {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-12px) rotate(180deg); }
+        }
+
+        /* ボタンの立体感と押し心地 */
+        .btn-3d {
+            transition: all 0.1s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.22);
+        }
+        .btn-3d:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.22);
+        }
+
+        /* ポップインアニメーション */
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            70% { transform: scale(1.08); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop-in {
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* 選択肢展開時のスライドフェードイン */
+        @keyframes slideUpFade {
+            0% { transform: translateY(14px) scale(0.96); opacity: 0; }
+            100% { transform: translateY(0) scale(1); opacity: 1; }
+        }
+        .animate-choices-in {
+            animation: slideUpFade 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between bg-slate-100 text-slate-800 relative overflow-x-hidden">
+
+    <!-- 紙吹雪（コンフェッティ）描画用フルスクリーンキャンバス -->
+    <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+    <!-- ヘッダー（図鑑上部イメージ） -->
+    <header class="w-full bg-red-600 text-white shadow-lg border-b-4 border-red-800 sticky top-0 z-30">
+        <div class="max-w-4xl mx-auto px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <!-- タイトル＆図鑑ランプ装飾 -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-full bg-sky-400 border-4 border-white shadow-inner flex items-center justify-center relative overflow-hidden shrink-0">
+                    <div class="w-3 h-3 rounded-full bg-white/70 absolute top-1 left-1"></div>
+                </div>
+                <div class="hidden sm:flex gap-1.5">
+                    <span class="w-3 h-3 rounded-full bg-red-400 border border-red-900"></span>
+                    <span class="w-3 h-3 rounded-full bg-yellow-400 border border-red-900"></span>
+                    <span class="w-3 h-3 rounded-full bg-green-400 border border-red-900"></span>
+                </div>
+                <h1 class="text-lg sm:text-xl font-black tracking-wider drop-shadow">
+                    ポケモン「だーれだ？」
+                </h1>
+            </div>
+
+            <!-- コントロールパネル（スコア・設定・ミュート） -->
+            <div class="flex items-center gap-2 sm:gap-3 ml-auto">
+                <!-- スコア表示 -->
+                <div class="bg-red-800/80 px-3 py-1 rounded-full flex items-center gap-3 text-xs sm:text-sm font-bold border border-red-400/50">
+                    <div title="正解数 / 出題数">
+                        <span class="text-yellow-300">スコア:</span> 
+                        <span id="score-display" class="text-base font-black">0</span><span class="text-red-200">/<span id="total-display">0</span></span>
+                    </div>
+                    <div class="h-4 w-px bg-red-500"></div>
+                    <div title="連続正解数">
+                        <span class="text-orange-300">れんぞく:</span> 
+                        <span id="streak-display" class="text-base font-black text-yellow-300">0</span>
+                    </div>
+                </div>
+
+                <!-- ひらがな / カタカナ 切り替えボタン -->
+                <button id="kana-toggle-btn" class="bg-white/20 hover:bg-white/30 active:bg-white/40 px-2.5 py-1.5 rounded-lg text-xs font-extrabold transition border border-white/40" title="表記の切り替え">
+                    カタカナ
+                </button>
+
+                <!-- ミュート切り替えボタン -->
+                <button id="mute-btn" class="bg-white/20 hover:bg-white/30 active:bg-white/40 p-2 rounded-lg transition border border-white/40" title="効果音のオン/オフ">
+                    <svg id="icon-sound-on" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+                    </svg>
+                    <svg id="icon-sound-off" class="w-5 h-5 hidden text-red-200" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="w-full max-w-3xl mx-auto px-3 sm:px-5 py-4 flex-1 flex flex-col gap-4">
+        
+        <!-- 出題範囲（世代）選択 ＆ リセットバー -->
+        <section class="bg-white rounded-2xl p-3 shadow-sm border-2 border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+                <label for="gen-select" class="text-xs sm:text-sm font-extrabold text-slate-600 whitespace-nowrap">
+                    出題範囲:
+                </label>
+                <select id="gen-select" class="w-full bg-slate-100 border-2 border-slate-300 text-slate-800 text-sm font-bold rounded-xl px-3 py-2 focus:outline-none focus:border-red-500 cursor-pointer">
+                    <option value="all">すべての世代（No.1 〜 No.1025）</option>
+                    <option value="1" selected>第1世代：カントー（No.1 〜 No.151）</option>
+                    <option value="2">第2世代：ジョウト（No.152 〜 No.251）</option>
+                    <option value="3">第3世代：ホウエン（No.252 〜 No.386）</option>
+                    <option value="4">第4世代：シンオウ（No.387 〜 No.493）</option>
+                    <option value="5">第5世代：イッシュ（No.494 〜 No.649）</option>
+                    <option value="6">第6世代：カロス（No.650 〜 No.721）</option>
+                    <option value="7">第7世代：アローラ（No.722 〜 No.809）</option>
+                    <option value="8">第8世代：ガラル・ヒスイ（No.810 〜 No.905）</option>
+                    <option value="9">第9世代：パルデア（No.906 〜 No.1025）</option>
+                </select>
+            </div>
+            
+            <button id="reset-score-btn" class="text-xs font-bold text-slate-500 hover:text-red-600 hover:bg-red-50 px-3 py-2 rounded-xl transition border border-transparent hover:border-red-200">
+                スコアをリセット
+            </button>
+        </section>
+
+        <!-- クイズステージ（アニメアイキャッチ風） -->
+        <section class="relative w-full rounded-3xl shadow-xl border-4 border-slate-800 overflow-hidden bg-white">
+            <!-- アイキャッチ背景エリア -->
+            <div id="eyecatch-stage" class="eyecatch-bg w-full min-h-[280px] sm:min-h-[340px] flex flex-col items-center justify-between p-4 sm:p-6 relative">
+                
+                <!-- フラッシュ・演出用コンテナ -->
+                <div id="stage-fx-layer" class="absolute inset-0 pointer-events-none z-20 flex items-center justify-center"></div>
+
+                <!-- 上部メッセージ（「だーれだ？」 / 正解発表） -->
+                <div class="z-10 w-full flex justify-between items-start">
+                    <div id="question-banner" class="bg-white/95 backdrop-blur-sm px-4 py-1.5 rounded-full border-2 border-slate-800 shadow-md">
+                        <span class="text-base sm:text-xl font-black text-slate-800 tracking-wide">
+                            このポケモン だーれだ？
+                        </span>
+                    </div>
+
+                    <!-- ギブアップボタン -->
+                    <button id="giveup-btn" class="bg-slate-800/85 hover:bg-slate-900 text-white text-xs sm:text-sm font-bold px-3.5 py-1.5 rounded-full border border-white/40 transition shadow">
+                        こたえを見る
+                    </button>
+                </div>
+
+                <!-- 中央：ポケモン画像表示エリア -->
+                <div class="z-10 relative my-2 flex items-center justify-center w-48 h-48 sm:w-64 sm:h-64">
+                    <!-- ローディング表示 -->
+                    <div id="loading-overlay" class="flex flex-col items-center justify-center gap-3">
+                        <div class="pokeball-spinner"></div>
+                        <p class="text-white font-black text-sm sm:text-base drop-shadow-md tracking-wider animate-pulse">
+                            ポケモンを さがしています...
+                        </p>
+                    </div>
+
+                    <!-- エラー表示 -->
+                    <div id="error-overlay" class="hidden flex-col items-center justify-center text-center bg-white/95 p-4 rounded-2xl border-2 border-red-500 shadow-lg">
+                        <p class="text-red-600 font-extrabold text-sm mb-2">データの取得に失敗しました</p>
+                        <button id="retry-fetch-btn" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-4 py-2 rounded-xl shadow">
+                            もういちど試す
+                        </button>
+                    </div>
+
+                    <!-- ポケモン公式アートワーク -->
+                    <img id="pokemon-image" src="" alt="ポケモンのシルエット" class="hidden w-full h-full object-contain pokemon-img silhouette select-none pointer-events-none">
+                </div>
+
+                <!-- 下部：正解発表オーバーレイ（回答後に表示） -->
+                <div id="reveal-info" class="z-10 w-full flex flex-col items-center justify-center min-h-[54px]">
+                    <!-- 結果バッジ（せいかい！ / ざんねん！） -->
+                    <div id="result-badge" class="hidden mb-1.5 px-5 py-1 rounded-full font-black text-lg sm:text-2xl shadow-lg border-2 border-white animate-pop-in">
+                    </div>
+                    <!-- 正解のポケモン名＆図鑑No -->
+                    <div id="answer-name-box" class="hidden bg-slate-900/90 text-white px-5 py-2 rounded-2xl border-2 border-yellow-400 shadow-xl text-center animate-pop-in">
+                        <span id="answer-dex-num" class="text-xs sm:text-sm font-bold text-yellow-300 mr-2">No.000</span>
+                        <span id="answer-pokemon-name" class="text-xl sm:text-2xl font-black tracking-wider">ピカチュウ</span>
+                        <div id="answer-types" class="flex justify-center gap-1.5 mt-1"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ヒントパネル（図鑑のサブ画面風） -->
+            <div class="bg-slate-800 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 border-t-4 border-slate-900">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs font-extrabold text-yellow-400 bg-slate-700 px-2.5 py-1 rounded-lg border border-slate-600">
+                        ヒント
+                    </span>
+                    <button id="hint-type-btn" class="bg-sky-600 hover:bg-sky-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold px-3 py-1.5 rounded-xl transition shadow">
+                        タイプを見る
+                    </button>
+                    <button id="hint-dex-btn" class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold px-3 py-1.5 rounded-xl transition shadow">
+                        図鑑番号・分類を見る
+                    </button>
+                </div>
+
+                <!-- ヒント表示テキスト -->
+                <div id="hint-display" class="text-xs sm:text-sm font-bold text-slate-200 flex items-center gap-2 flex-wrap">
+                    <span class="text-slate-400">ボタンをおすとヒントがでるよ！</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 【新機能】選択肢を表示するトリガーエリア -->
+        <section id="reveal-choices-area" class="flex flex-col items-center justify-center my-1">
+            <button id="show-choices-btn" disabled class="btn-3d w-full sm:w-auto min-w-[280px] bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-300 disabled:border-slate-400 disabled:text-slate-500 disabled:cursor-not-allowed text-white border-4 border-indigo-900 rounded-2xl py-4 px-8 text-lg sm:text-xl font-black tracking-wider flex items-center justify-center gap-2.5 shadow-lg transition-colors">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"></path>
+                </svg>
+                <span>選択肢を表示する</span>
+            </button>
+            <p class="text-xs text-slate-500 font-bold mt-2">
+                ※まずはシルエットだけで名前を考えてみよう！
+            </p>
+        </section>
+
+        <!-- 4択回答ボタンエリア（初期状態は非表示） -->
+        <section id="choices-container" class="hidden grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 my-1">
+            <!-- JSで4つのボタンを動的に生成 -->
+        </section>
+
+        <!-- 次の問題へ進むボタン（回答後に目立つように表示） -->
+        <div id="next-action-area" class="hidden justify-center mt-1 mb-4">
+            <button id="next-btn" class="btn-3d w-full sm:w-auto min-w-[260px] bg-yellow-400 hover:bg-yellow-300 text-slate-900 border-4 border-slate-800 rounded-2xl py-3.5 px-8 text-lg sm:text-xl font-black tracking-wider flex items-center justify-center gap-2 shadow-xl">
+                <span>つぎのポケモンへ！</span>
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"></path>
+                </svg>
+            </button>
+        </div>
+
+    </main>
+
+    <!-- フッター -->
+    <footer class="w-full text-center py-3 text-xs text-slate-400 font-medium">
+        データ提供: PokeAPI / 個人利用向けファンメイドアプリ
+    </footer>
+
+    <!-- リセット確認用カスタムモーダル -->
+    <div id="reset-modal" class="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 border-4 border-slate-800 shadow-2xl text-center animate-pop-in">
+            <h2 class="text-xl font-black text-slate-800 mb-2">スコアをリセットしますか？</h2>
+            <p class="text-sm text-slate-600 font-bold mb-6">これまでの正解数と連続記録が 0 に戻ります。</p>
+            <div class="flex gap-3 justify-center">
+                <button id="cancel-reset-btn" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-800 font-extrabold py-3 rounded-xl transition">
+                    やめる
+                </button>
+                <button id="confirm-reset-btn" class="flex-1 bg-red-600 hover:bg-red-700 text-white font-extrabold py-3 rounded-xl shadow transition">
+                    リセットする
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * Web Audio API 効果音エンジン（豪華版・外部音声ファイル不要）
+         * ============================================================================
+         */
+        class SoundEffects {
+            constructor() {
+                this.ctx = null;
+                this.isMuted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.isMuted = !this.isMuted;
+                return this.isMuted;
+            }
+
+            playTone(freq, type, startTime, duration, volume = 0.2) {
+                if (this.isMuted) return;
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, startTime);
+                
+                gain.gain.setValueAtTime(0.001, startTime);
+                gain.gain.linearRampToValueAtTime(volume, startTime + 0.015);
+                gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+                
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                
+                osc.start(startTime);
+                osc.stop(startTime + duration);
+            }
+
+            // 出題音（「だーれだ？」風の軽快な上昇フレーズ）
+            playQuestion() {
+                if (this.isMuted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                this.playTone(523.25, 'triangle', now, 0.12, 0.22);        // C5
+                this.playTone(659.25, 'triangle', now + 0.11, 0.12, 0.22); // E5
+                this.playTone(783.99, 'triangle', now + 0.22, 0.12, 0.22); // G5
+                this.playTone(1046.50, 'triangle', now + 0.33, 0.35, 0.25);// C6
+            }
+
+            // 選択肢オープン音（シャキーン！と開く軽快な音）
+            playRevealChoices() {
+                if (this.isMuted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                this.playTone(587.33, 'sine', now, 0.09, 0.18);        // D5
+                this.playTone(880.00, 'sine', now + 0.07, 0.18, 0.20); // A5
+            }
+
+            // 正解音（ピンポン！＋ポケモンゲット/レベルアップ風の嬉しいアルペジオ＆和音）
+            playCorrect() {
+                if (this.isMuted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                
+                // 1. 気持ちいい「ピンポン！」
+                this.playTone(987.77, 'sine', now, 0.12, 0.25);        // B5
+                this.playTone(783.99, 'sine', now + 0.11, 0.22, 0.25); // G5
+
+                // 2. 続く嬉しい上昇ファンファーレ（ド・ミ・ソ・高いド！＋キラリーン和音）
+                const t = now + 0.24;
+                this.playTone(523.25, 'triangle', t, 0.11, 0.22);          // C5
+                this.playTone(659.25, 'triangle', t + 0.09, 0.11, 0.22);   // E5
+                this.playTone(783.99, 'triangle', t + 0.18, 0.11, 0.22);   // G5
+                
+                // フィニッシュの明るいメジャーコード（C6 + E6 + G6）
+                this.playTone(1046.50, 'triangle', t + 0.28, 0.55, 0.26);  // C6
+                this.playTone(1318.51, 'sine',     t + 0.30, 0.55, 0.16);  // E6
+                this.playTone(1567.98, 'sine',     t + 0.32, 0.60, 0.14);  // G6
+            }
+
+            // 大正解ファンファーレ（3連続・5連続正解などの節目用：さらに豪華！）
+            playFanfare() {
+                if (this.isMuted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                // タタタターン・タ・ターン！
+                const melody = [
+                    { f: 523.25, t: 0.00, d: 0.10, type: 'triangle', v: 0.24 }, // C5
+                    { f: 659.25, t: 0.09, d: 0.10, type: 'triangle', v: 0.24 }, // E5
+                    { f: 783.99, t: 0.18, d: 0.10, type: 'triangle', v: 0.24 }, // G5
+                    { f: 1046.50, t: 0.27, d: 0.22, type: 'triangle', v: 0.28 },// C6
+                    { f: 880.00, t: 0.50, d: 0.12, type: 'triangle', v: 0.24 }, // A5
+                    { f: 1046.50, t: 0.64, d: 0.75, type: 'triangle', v: 0.30 },// C6
+                    // ハモリ・キラキラ音
+                    { f: 1318.51, t: 0.64, d: 0.75, type: 'sine', v: 0.18 },    // E6
+                    { f: 1567.98, t: 0.64, d: 0.75, type: 'sine', v: 0.16 },    // G6
+                    { f: 2093.00, t: 0.72, d: 0.65, type: 'sine', v: 0.10 }     // C7
+                ];
+                melody.forEach(n => this.playTone(n.f, n.type, now + n.t, n.d, n.v));
+            }
+
+            // 不正解音（ブブー！）
+            playWrong() {
+                if (this.isMuted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                this.playTone(146.83, 'sawtooth', now, 0.18, 0.16);        // D3
+                this.playTone(138.59, 'sawtooth', now + 0.20, 0.38, 0.16); // C#3
+            }
+
+            // ヒント・ボタン操作音
+            playClick() {
+                if (this.isMuted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                this.playTone(880, 'sine', now, 0.08, 0.15);
+            }
+        }
+
+        const sfx = new SoundEffects();
+
+        /**
+         * ============================================================================
+         * 紙吹雪（コンフェッティ）演出エンジン
+         * ============================================================================
+         */
+        class ConfettiManager {
+            constructor(canvas) {
+                this.canvas = canvas;
+                this.ctx = canvas.getContext('2d');
+                this.particles = [];
+                this.animId = null;
+                this.colors = ['#facc15', '#ef4444', '#3b82f6', '#10b981', '#ec4899', '#8b5cf6', '#f97316'];
+                this.resize();
+                window.addEventListener('resize', () => this.resize());
+            }
+
+            resize() {
+                this.canvas.width = window.innerWidth;
+                this.canvas.height = window.innerHeight;
+            }
+
+            burst(isSuper = false) {
+                const count = isSuper ? 140 : 80;
+                const centerX = this.canvas.width / 2;
+                const centerY = this.canvas.height * 0.42;
+
+                for (let i = 0; i < count; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = (isSuper ? 8 : 6) + Math.random() * 12;
+                    this.particles.push({
+                        x: centerX + (Math.random() - 0.5) * 80,
+                        y: centerY + (Math.random() - 0.5) * 40,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed - 6,
+                        size: 7 + Math.random() * 7,
+                        color: this.colors[Math.floor(Math.random() * this.colors.length)],
+                        rotation: Math.random() * 360,
+                        vRot: (Math.random() - 0.5) * 14,
+                        shape: Math.random() > 0.3 ? 'rect' : 'star',
+                        alpha: 1
+                    });
+                }
+
+                if (!this.animId) {
+                    this.animate();
+                }
+            }
+
+            drawStar(ctx, r) {
+                ctx.beginPath();
+                for (let i = 0; i < 5; i++) {
+                    ctx.lineTo(Math.cos((18 + i * 72) * Math.PI / 180) * r,
+                               -Math.sin((18 + i * 72) * Math.PI / 180) * r);
+                    ctx.lineTo(Math.cos((54 + i * 72) * Math.PI / 180) * (r * 0.45),
+                               -Math.sin((54 + i * 72) * Math.PI / 180) * (r * 0.45));
+                }
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            animate() {
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const p = this.particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += 0.35; // 重力
+                    p.vx *= 0.98; // 空気抵抗
+                    p.rotation += p.vRot;
+                    p.alpha -= 0.011;
+
+                    if (p.alpha <= 0 || p.y > this.canvas.height + 30) {
+                        this.particles.splice(i, 1);
+                        continue;
+                    }
+
+                    this.ctx.save();
+                    this.ctx.globalAlpha = Math.max(0, p.alpha);
+                    this.ctx.translate(p.x, p.y);
+                    this.ctx.rotate((p.rotation * Math.PI) / 180);
+                    this.ctx.fillStyle = p.color;
+
+                    if (p.shape === 'star') {
+                        this.drawStar(this.ctx, p.size * 0.8);
+                    } else {
+                        this.ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.65);
+                    }
+                    this.ctx.restore();
+                }
+
+                if (this.particles.length > 0) {
+                    this.animId = requestAnimationFrame(() => this.animate());
+                } else {
+                    this.animId = null;
+                }
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 定数・マスタデータ定義
+         * ============================================================================
+         */
+        const GENERATIONS = {
+            'all': { min: 1, max: 1025 },
+            '1':   { min: 1, max: 151 },
+            '2':   { min: 152, max: 251 },
+            '3':   { min: 252, max: 386 },
+            '4':   { min: 387, max: 493 },
+            '5':   { min: 494, max: 649 },
+            '6':   { min: 650, max: 721 },
+            '7':   { min: 722, max: 809 },
+            '8':   { min: 810, max: 905 },
+            '9':   { min: 906, max: 1025 }
+        };
+
+        const TYPE_MAP = {
+            normal:   { ja: 'ノーマル',   bg: 'bg-stone-400',   text: 'text-white' },
+            fire:     { ja: 'ほのお',     bg: 'bg-orange-500',  text: 'text-white' },
+            water:    { ja: 'みず',       bg: 'bg-sky-500',     text: 'text-white' },
+            electric: { ja: 'でんき',     bg: 'bg-yellow-400',  text: 'text-slate-900' },
+            grass:    { ja: 'くさ',       bg: 'bg-emerald-500', text: 'text-white' },
+            ice:      { ja: 'こおり',     bg: 'bg-cyan-300',    text: 'text-slate-900' },
+            fighting: { ja: 'かくとう',   bg: 'bg-red-700',     text: 'text-white' },
+            poison:   { ja: 'どく',       bg: 'bg-purple-600',  text: 'text-white' },
+            ground:   { ja: 'じめん',     bg: 'bg-amber-600',   text: 'text-white' },
+            flying:   { ja: 'ひこう',     bg: 'bg-indigo-400',  text: 'text-white' },
+            psychic:  { ja: 'エスパー',   bg: 'bg-pink-500',    text: 'text-white' },
+            bug:      { ja: 'むし',       bg: 'bg-lime-500',    text: 'text-white' },
+            rock:     { ja: 'いわ',       bg: 'bg-yellow-700',  text: 'text-white' },
+            ghost:    { ja: 'ゴースト',   bg: 'bg-violet-800',  text: 'text-white' },
+            dragon:   { ja: 'ドラゴン',   bg: 'bg-indigo-700',  text: 'text-white' },
+            dark:     { ja: 'あく',       bg: 'bg-neutral-800', text: 'text-white' },
+            steel:    { ja: 'はがね',     bg: 'bg-slate-500',   text: 'text-white' },
+            fairy:    { ja: 'フェアリー', bg: 'bg-pink-300',    text: 'text-slate-900' }
+        };
+
+        const pokemonCache = new Map();
+
+        /**
+         * ============================================================================
+         * アプリケーション状態管理
+         * ============================================================================
+         */
+        const state = {
+            generation: '1',
+            useHiragana: false,
+            score: 0,
+            total: 0,
+            streak: 0,
+            isAnswered: false,
+            isLoading: false,
+            choicesRevealed: false, // 選択肢が表示済みかどうか
+            currentCorrect: null,
+            currentChoices: [],
+            hintUsed: {
+                type: false,
+                dex: false
+            }
+        };
+
+        function toHiragana(str) {
+            return str.replace(/[\u30a1-\u30f6]/g, function(match) {
+                const chr = match.charCodeAt(0) - 0x60;
+                return String.fromCharCode(chr);
+            });
+        }
+
+        function formatPokemonName(katakanaName) {
+            return state.useHiragana ? toHiragana(katakanaName) : katakanaName;
+        }
+
+        function getUniqueRandomIds(min, max, count) {
+            const ids = new Set();
+            while (ids.size < count) {
+                const rand = Math.floor(Math.random() * (max - min + 1)) + min;
+                ids.add(rand);
+            }
+            return Array.from(ids);
+        }
+
+        function shuffleArray(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        /**
+         * ============================================================================
+         * PokeAPI データ取得ロジック
+         * ============================================================================
+         */
+        async function fetchPokemonData(id) {
+            if (pokemonCache.has(id)) {
+                return pokemonCache.get(id);
+            }
+
+            try {
+                const [pokeRes, speciesRes] = await Promise.all([
+                    fetch(`https://pokeapi.co/api/v2/pokemon/${id}`),
+                    fetch(`https://pokeapi.co/api/v2/pokemon-species/${id}`)
+                ]);
+
+                if (!pokeRes.ok || !speciesRes.ok) {
+                    throw new Error(`HTTP Error for ID ${id}`);
+                }
+
+                const pokeData = await pokeRes.json();
+                const speciesData = await speciesRes.json();
+
+                const jaNameObj = speciesData.names.find(n => n.language.name === 'ja-Hrkt') 
+                               || speciesData.names.find(n => n.language.name === 'ja');
+                const jaName = jaNameObj ? jaNameObj.name : pokeData.name;
+
+                const jaGenusObj = speciesData.genera.find(g => g.language.name === 'ja-Hrkt')
+                                || speciesData.genera.find(g => g.language.name === 'ja');
+                const jaGenus = jaGenusObj ? jaGenusObj.genus : 'なぞのポケモン';
+
+                const artworkUrl = pokeData.sprites?.other?.['official-artwork']?.front_default 
+                                || pokeData.sprites?.front_default;
+
+                const types = pokeData.types.map(t => t.type.name);
+
+                const formattedData = {
+                    id: id,
+                    name: jaName,
+                    genus: jaGenus,
+                    image: artworkUrl,
+                    types: types
+                };
+
+                pokemonCache.set(id, formattedData);
+                return formattedData;
+
+            } catch (error) {
+                console.error('ポケモンデータ取得エラー:', error);
+                throw error;
+            }
+        }
+
+        /**
+         * ============================================================================
+         * DOM要素の参照
+         * ============================================================================
+         */
+        const els = {
+            scoreDisplay: document.getElementById('score-display'),
+            totalDisplay: document.getElementById('total-display'),
+            streakDisplay: document.getElementById('streak-display'),
+            kanaToggleBtn: document.getElementById('kana-toggle-btn'),
+            muteBtn: document.getElementById('mute-btn'),
+            iconSoundOn: document.getElementById('icon-sound-on'),
+            iconSoundOff: document.getElementById('icon-sound-off'),
+            genSelect: document.getElementById('gen-select'),
+            resetScoreBtn: document.getElementById('reset-score-btn'),
+            
+            eyecatchStage: document.getElementById('eyecatch-stage'),
+            stageFxLayer: document.getElementById('stage-fx-layer'),
+            questionBanner: document.getElementById('question-banner'),
+            giveupBtn: document.getElementById('giveup-btn'),
+            loadingOverlay: document.getElementById('loading-overlay'),
+            errorOverlay: document.getElementById('error-overlay'),
+            retryFetchBtn: document.getElementById('retry-fetch-btn'),
+            pokemonImage: document.getElementById('pokemon-image'),
+            
+            resultBadge: document.getElementById('result-badge'),
+            answerNameBox: document.getElementById('answer-name-box'),
+            answerDexNum: document.getElementById('answer-dex-num'),
+            answerPokemonName: document.getElementById('answer-pokemon-name'),
+            answerTypes: document.getElementById('answer-types'),
+            
+            hintTypeBtn: document.getElementById('hint-type-btn'),
+            hintDexBtn: document.getElementById('hint-dex-btn'),
+            hintDisplay: document.getElementById('hint-display'),
+            
+            revealChoicesArea: document.getElementById('reveal-choices-area'),
+            showChoicesBtn: document.getElementById('show-choices-btn'),
+            choicesContainer: document.getElementById('choices-container'),
+            nextActionArea: document.getElementById('next-action-area'),
+            nextBtn: document.getElementById('next-btn'),
+            
+            resetModal: document.getElementById('reset-modal'),
+            cancelResetBtn: document.getElementById('cancel-reset-btn'),
+            confirmResetBtn: document.getElementById('confirm-reset-btn')
+        };
+
+        const confetti = new ConfettiManager(document.getElementById('confetti-canvas'));
+
+        /**
+         * ============================================================================
+         * 正解時のビジュアル演出トリガー
+         * ============================================================================
+         */
+        function triggerCelebrationVisuals(isSuperStreak) {
+            // 1. 背景をゴールドサンバーストに変化
+            els.eyecatchStage.classList.add('correct-mode');
+
+            // 2. ステージ内にフラッシュ＆後光リングを生成
+            els.stageFxLayer.innerHTML = `
+                <div class="flash-overlay"></div>
+                <div class="celebrate-ring"></div>
+            `;
+
+            // 3. ポケモン画像を喜びジャンプさせる
+            els.pokemonImage.classList.remove('silhouette', 'revealed');
+            els.pokemonImage.classList.add('celebrate');
+
+            // 4. 紙吹雪を発射！
+            confetti.burst(isSuperStreak);
+        }
+
+        /**
+         * ============================================================================
+         * ゲーム進行・UI描画ロジック
+         * ============================================================================
+         */
+        async function loadNewQuestion() {
+            if (state.isLoading) return;
+            state.isLoading = true;
+            state.isAnswered = false;
+            state.choicesRevealed = false;
+            state.hintUsed = { type: false, dex: false };
+
+            // ステージ演出・UIを初期化
+            els.eyecatchStage.classList.remove('correct-mode');
+            els.stageFxLayer.innerHTML = '';
+
+            els.loadingOverlay.classList.remove('hidden');
+            els.errorOverlay.classList.add('hidden');
+            els.pokemonImage.classList.add('hidden');
+            els.pokemonImage.classList.remove('revealed', 'celebrate');
+            els.pokemonImage.classList.add('silhouette');
+            
+            els.resultBadge.classList.add('hidden');
+            els.answerNameBox.classList.add('hidden');
+            els.nextActionArea.classList.add('hidden');
+            els.nextActionArea.classList.remove('flex');
+            els.giveupBtn.classList.remove('hidden');
+            
+            els.questionBanner.innerHTML = `<span class="text-base sm:text-xl font-black text-slate-800 tracking-wide">このポケモン だーれだ？</span>`;
+            
+            // ヒントリセット
+            els.hintTypeBtn.disabled = true;
+            els.hintDexBtn.disabled = true;
+            els.hintDisplay.innerHTML = `<span class="text-slate-400">ボタンをおすとヒントがでるよ！</span>`;
+
+            // 【重要】選択肢は初期状態で隠し、「選択肢を表示する」ボタンを表示（ロード中は無効化）
+            els.choicesContainer.classList.add('hidden');
+            els.choicesContainer.classList.remove('grid', 'animate-choices-in');
+            els.choicesContainer.innerHTML = '';
+
+            els.revealChoicesArea.classList.remove('hidden');
+            els.revealChoicesArea.classList.add('flex');
+            els.showChoicesBtn.disabled = true;
+
+            try {
+                const range = GENERATIONS[state.generation];
+                const randomIds = getUniqueRandomIds(range.min, range.max, 4);
+                const pokemons = await Promise.all(randomIds.map(id => fetchPokemonData(id)));
+                
+                state.currentCorrect = pokemons[0];
+                state.currentChoices = shuffleArray(pokemons);
+
+                await new Promise((resolve, reject) => {
+                    els.pokemonImage.onload = resolve;
+                    els.pokemonImage.onerror = reject;
+                    els.pokemonImage.src = state.currentCorrect.image;
+                });
+
+                // 読み込み完了後のUI表示
+                els.loadingOverlay.classList.add('hidden');
+                els.pokemonImage.classList.remove('hidden');
+                
+                els.hintTypeBtn.disabled = false;
+                els.hintDexBtn.disabled = false;
+                els.showChoicesBtn.disabled = false;
+
+                sfx.playQuestion();
+
+            } catch (error) {
+                console.error(error);
+                els.loadingOverlay.classList.add('hidden');
+                els.errorOverlay.classList.remove('hidden');
+                els.errorOverlay.classList.add('flex');
+            } finally {
+                state.isLoading = false;
+            }
+        }
+
+        // 「選択肢を表示する」ボタンを押したときの処理
+        function revealChoices() {
+            if (state.isLoading || state.isAnswered || state.choicesRevealed) return;
+            state.choicesRevealed = true;
+
+            sfx.playRevealChoices();
+
+            // トリガーエリアを隠して4択グリッドを展開
+            els.revealChoicesArea.classList.add('hidden');
+            els.revealChoicesArea.classList.remove('flex');
+
+            renderChoiceButtons();
+            els.choicesContainer.classList.remove('hidden');
+            els.choicesContainer.classList.add('grid', 'animate-choices-in');
+        }
+
+        // 4択ボタンを描画する
+        function renderChoiceButtons() {
+            const labels = ['A', 'B', 'C', 'D'];
+            els.choicesContainer.innerHTML = '';
+
+            state.currentChoices.forEach((poke, index) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.dataset.id = poke.id;
+                btn.className = 'choice-btn btn-3d bg-white hover:bg-yellow-50 border-4 border-slate-700 rounded-2xl py-3.5 sm:py-4 px-4 sm:px-5 text-lg sm:text-xl font-black text-slate-800 flex items-center gap-3 text-left transition-colors';
+                
+                const displayName = formatPokemonName(poke.name);
+                
+                btn.innerHTML = `
+                    <span class="w-8 h-8 rounded-full bg-red-600 text-white text-sm font-black flex items-center justify-center shrink-0 shadow-xs">
+                        ${labels[index]}
+                    </span>
+                    <span class="truncate">${displayName}</span>
+                `;
+
+                btn.addEventListener('click', () => handleAnswer(poke.id, btn));
+                els.choicesContainer.appendChild(btn);
+            });
+        }
+
+        // ユーザーの回答処理（selectedId が null の場合はギブアップ）
+        function handleAnswer(selectedId, clickedBtn = null) {
+            if (state.isAnswered || state.isLoading) return;
+            state.isAnswered = true;
+
+            const isGiveUp = (selectedId === null);
+            const isCorrect = !isGiveUp && (selectedId === state.currentCorrect.id);
+
+            // ギブアップ時に選択肢がまだ閉じていたら「選択肢を表示する」ボタンを隠す
+            if (!state.choicesRevealed) {
+                els.revealChoicesArea.classList.add('hidden');
+                els.revealChoicesArea.classList.remove('flex');
+            }
+
+            // スコア更新＆効果音・演出
+            state.total += 1;
+            if (isCorrect) {
+                state.score += 1;
+                state.streak += 1;
+                const isSuper = (state.streak >= 3 && state.streak % 3 === 0) || state.streak >= 5;
+                
+                if (isSuper) {
+                    sfx.playFanfare();
+                } else {
+                    sfx.playCorrect();
+                }
+                triggerCelebrationVisuals(isSuper);
+            } else {
+                state.streak = 0;
+                sfx.playWrong();
+                // 不正解・ギブアップ時は通常のカラー表示
+                els.pokemonImage.classList.remove('silhouette');
+                els.pokemonImage.classList.add('revealed');
+            }
+            updateScoreUI();
+
+            // ギブアップボタン＆ヒントボタンを無効化
+            els.giveupBtn.classList.add('hidden');
+            els.hintTypeBtn.disabled = true;
+            els.hintDexBtn.disabled = true;
+
+            // 上部バナー変更
+            els.questionBanner.innerHTML = isCorrect
+                ? `<span class="text-base sm:text-xl font-black text-amber-600 tracking-wide">やったね！ 大せいかい！</span>`
+                : `<span class="text-base sm:text-xl font-black text-red-600 tracking-wide">こたえは……！</span>`;
+
+            // 結果バッジの演出
+            els.resultBadge.classList.remove('hidden', 'bg-emerald-500', 'bg-gradient-to-r', 'from-amber-400', 'via-yellow-300', 'to-amber-400', 'text-slate-900', 'bg-rose-600', 'bg-slate-700', 'text-white');
+            if (isCorrect) {
+                if (state.streak >= 3) {
+                    els.resultBadge.textContent = `★ 大せいかい！ ${state.streak}れんぞく！ ★`;
+                    els.resultBadge.classList.add('bg-gradient-to-r', 'from-amber-400', 'via-yellow-300', 'to-amber-400', 'text-slate-900');
+                } else {
+                    els.resultBadge.textContent = '★ せいかい！ ★';
+                    els.resultBadge.classList.add('bg-emerald-500', 'text-white');
+                }
+            } else if (isGiveUp) {
+                els.resultBadge.textContent = 'こたえは これでした！';
+                els.resultBadge.classList.add('bg-slate-700', 'text-white');
+            } else {
+                els.resultBadge.textContent = 'ざんねん！';
+                els.resultBadge.classList.add('bg-rose-600', 'text-white');
+            }
+
+            // 正解のポケモン詳細（図鑑番号・名前・タイプバッジ）を表示
+            const paddedId = String(state.currentCorrect.id).padStart(4, '0');
+            els.answerDexNum.textContent = `No.${paddedId}`;
+            els.answerPokemonName.textContent = formatPokemonName(state.currentCorrect.name);
+            
+            els.answerTypes.innerHTML = state.currentCorrect.types.map(t => {
+                const info = TYPE_MAP[t] || { ja: t, bg: 'bg-gray-500', text: 'text-white' };
+                return `<span class="${info.bg} ${info.text} text-xs font-extrabold px-2.5 py-0.5 rounded-full shadow-xs">${info.ja}</span>`;
+            }).join('');
+            
+            els.answerNameBox.classList.remove('hidden');
+
+            // 選択肢が表示されていた場合は4択ボタンの色分けを行う
+            if (state.choicesRevealed) {
+                const allBtns = els.choicesContainer.querySelectorAll('.choice-btn');
+                allBtns.forEach(btn => {
+                    btn.disabled = true;
+                    const btnId = Number(btn.dataset.id);
+                    
+                    btn.classList.remove('bg-white', 'hover:bg-yellow-50', 'border-slate-700', 'text-slate-800');
+                    
+                    if (btnId === state.currentCorrect.id) {
+                        btn.classList.add('bg-emerald-500', 'border-emerald-800', 'text-white', 'ring-4', 'ring-yellow-300');
+                        btn.querySelector('span:first-child').classList.replace('bg-red-600', 'bg-emerald-800');
+                    } else if (clickedBtn && btn === clickedBtn) {
+                        btn.classList.add('bg-rose-500', 'border-rose-800', 'text-white', 'opacity-90');
+                        btn.querySelector('span:first-child').classList.replace('bg-red-600', 'bg-rose-800');
+                    } else {
+                        btn.classList.add('bg-slate-200', 'border-slate-400', 'text-slate-500', 'opacity-60');
+                    }
+                });
+            }
+
+            // 「つぎのポケモンへ！」ボタンを表示
+            els.nextActionArea.classList.remove('hidden');
+            els.nextActionArea.classList.add('flex');
+        }
+
+        function updateScoreUI() {
+            els.scoreDisplay.textContent = state.score;
+            els.totalDisplay.textContent = state.total;
+            els.streakDisplay.textContent = state.streak;
+        }
+
+        function updateHintUI() {
+            if (!state.currentCorrect) return;
+            const parts = [];
+
+            if (state.hintUsed.type) {
+                const badges = state.currentCorrect.types.map(t => {
+                    const info = TYPE_MAP[t] || { ja: t, bg: 'bg-gray-500', text: 'text-white' };
+                    return `<span class="${info.bg} ${info.text} text-xs font-extrabold px-2.5 py-0.5 rounded-full">${info.ja}</span>`;
+                }).join(' ');
+                parts.push(`<span class="inline-flex items-center gap-1">タイプ: ${badges}</span>`);
+            }
+
+            if (state.hintUsed.dex) {
+                const paddedId = String(state.currentCorrect.id).padStart(4, '0');
+                const genusText = formatPokemonName(state.currentCorrect.genus);
+                parts.push(`<span class="bg-slate-700 px-2.5 py-0.5 rounded-lg border border-slate-600">No.${paddedId} / ${genusText}</span>`);
+            }
+
+            if (parts.length > 0) {
+                els.hintDisplay.innerHTML = parts.join(' ');
+            }
+        }
+
+        /**
+         * ============================================================================
+         * イベントリスナー登録
+         * ============================================================================
+         */
+        // 「選択肢を表示する」ボタン
+        els.showChoicesBtn.addEventListener('click', revealChoices);
+
+        // 次の問題へ
+        els.nextBtn.addEventListener('click', () => {
+            sfx.playClick();
+            loadNewQuestion();
+        });
+
+        // ギブアップ（こたえを見る）
+        els.giveupBtn.addEventListener('click', () => {
+            handleAnswer(null);
+        });
+
+        // エラー時のリトライ
+        els.retryFetchBtn.addEventListener('click', () => {
+            sfx.playClick();
+            loadNewQuestion();
+        });
+
+        // 世代変更
+        els.genSelect.addEventListener('change', (e) => {
+            sfx.playClick();
+            state.generation = e.target.value;
+            loadNewQuestion();
+        });
+
+        // ひらがな / カタカナ切り替え
+        els.kanaToggleBtn.addEventListener('click', () => {
+            sfx.playClick();
+            state.useHiragana = !state.useHiragana;
+            els.kanaToggleBtn.textContent = state.useHiragana ? 'ひらがな' : 'カタカナ';
+            
+            if (!state.isLoading && state.currentChoices.length > 0) {
+                if (state.choicesRevealed) {
+                    const allBtns = els.choicesContainer.querySelectorAll('.choice-btn');
+                    allBtns.forEach((btn, idx) => {
+                        const poke = state.currentChoices[idx];
+                        if (poke) {
+                            btn.querySelector('span:last-child').textContent = formatPokemonName(poke.name);
+                        }
+                    });
+                }
+                if (state.isAnswered && state.currentCorrect) {
+                    els.answerPokemonName.textContent = formatPokemonName(state.currentCorrect.name);
+                }
+                updateHintUI();
+            }
+        });
+
+        // ミュート切り替え
+        els.muteBtn.addEventListener('click', () => {
+            const muted = sfx.toggleMute();
+            if (muted) {
+                els.iconSoundOn.classList.add('hidden');
+                els.iconSoundOff.classList.remove('hidden');
+            } else {
+                els.iconSoundOn.classList.remove('hidden');
+                els.iconSoundOff.classList.add('hidden');
+                sfx.playClick();
+            }
+        });
+
+        // ヒント：タイプを見る
+        els.hintTypeBtn.addEventListener('click', () => {
+            if (state.isAnswered || state.hintUsed.type) return;
+            sfx.playClick();
+            state.hintUsed.type = true;
+            els.hintTypeBtn.disabled = true;
+            updateHintUI();
+        });
+
+        // ヒント：図鑑番号・分類を見る
+        els.hintDexBtn.addEventListener('click', () => {
+            if (state.isAnswered || state.hintUsed.dex) return;
+            sfx.playClick();
+            state.hintUsed.dex = true;
+            els.hintDexBtn.disabled = true;
+            updateHintUI();
+        });
+
+        // スコアリセットモーダル制御
+        els.resetScoreBtn.addEventListener('click', () => {
+            sfx.playClick();
+            els.resetModal.classList.remove('hidden');
+            els.resetModal.classList.add('flex');
+        });
+
+        els.cancelResetBtn.addEventListener('click', () => {
+            sfx.playClick();
+            els.resetModal.classList.add('hidden');
+            els.resetModal.classList.remove('flex');
+        });
+
+        els.confirmResetBtn.addEventListener('click', () => {
+            sfx.playClick();
+            state.score = 0;
+            state.total = 0;
+            state.streak = 0;
+            updateScoreUI();
+            els.resetModal.classList.add('hidden');
+            els.resetModal.classList.remove('flex');
+            loadNewQuestion();
+        });
+
+        els.resetModal.addEventListener('click', (e) => {
+            if (e.target === els.resetModal) {
+                els.resetModal.classList.add('hidden');
+                els.resetModal.classList.remove('flex');
+            }
+        });
+
+        // 初回起動時の問題読み込み
+        window.addEventListener('DOMContentLoaded', () => {
+            loadNewQuestion();
+        });
+    </script>
+</body>
+</html>
